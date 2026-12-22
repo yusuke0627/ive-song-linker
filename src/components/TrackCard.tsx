@@ -13,6 +13,8 @@ export interface TrackCardProps {
   messages: Messages;
   /** ヘッダーの全体 R-18 表示トグル状態 */
   showAllR18: boolean;
+  /** フォールバック検索クエリに歌手名を含めるか（既定値: true） */
+  includeArtistInSearch?: boolean;
 }
 
 /** 表示言語に合わせてアーティスト名文字列を整形する */
@@ -119,6 +121,7 @@ function TieUpBadge({ tieUp, messages, showAllR18 }: TieUpBadgeProps) {
 interface StreamingActionsProps {
   track: TrackRecord;
   messages: Messages;
+  includeArtistInSearch: boolean;
   compact?: boolean;
 }
 
@@ -129,6 +132,7 @@ interface StreamingActionsProps {
 function StreamingActions({
   track,
   messages,
+  includeArtistInSearch,
   compact = false,
 }: StreamingActionsProps) {
   const { spotify: spStatus, youtubeMusic: ytStatus } = track.availability;
@@ -141,7 +145,9 @@ function StreamingActions({
       ? track.links.youtubeMusic
       : undefined;
 
-  const fallback = buildFallbackSearchLinks(track.title, track.artists[0]);
+  const fallback = buildFallbackSearchLinks(track.title, track.artists[0], {
+    includeArtist: includeArtistInSearch,
+  });
   const primaryAlbum = formatPrimaryAlbum(track);
   const bothUnreleased = spStatus === 'unreleased' && ytStatus === 'unreleased';
   const bothUnverified = spStatus === 'unverified' && ytStatus === 'unverified';
@@ -388,6 +394,7 @@ export function TrackCard({
   locale,
   messages,
   showAllR18,
+  includeArtistInSearch = true,
 }: TrackCardProps) {
   const { track, matchedText, matchReason, alternatives } = match;
   const artistsLabel = formatArtists(track, locale);
@@ -460,7 +467,11 @@ export function TrackCard({
 
       {/* ストリーミング直リンク／未配信・未確認フォールバック領域 */}
       <div className="mt-4">
-        <StreamingActions track={track} messages={messages} />
+        <StreamingActions
+          track={track}
+          messages={messages}
+          includeArtistInSearch={includeArtistInSearch}
+        />
       </div>
 
       {/* 折りたたみ可能な別候補・別バージョン一覧（ネイティブ details/summary を採用） */}
@@ -500,7 +511,12 @@ export function TrackCard({
                       showAllR18={showAllR18}
                     />
                   )}
-                  <StreamingActions track={alt} messages={messages} compact />
+                  <StreamingActions
+                    track={alt}
+                    messages={messages}
+                    includeArtistInSearch={includeArtistInSearch}
+                    compact
+                  />
                 </li>
               );
             })}

@@ -334,4 +334,162 @@ describe('App UI (Task 4)', () => {
       screen.queryByTestId('track-card-ive-kotoko-re-sublimity'),
     ).not.toBeInTheDocument();
   });
+
+  it('test_toggles_include_artist_in_fallback_search_for_tracks_and_unmatched', async () => {
+    const user = userEvent.setup();
+    render(<App initialDb={seedDb} initialLocale="ja" />);
+
+    // デフォルトで「検索に歌手名を含める」スイッチが ON であること
+    const includeArtistSwitch = screen.getByRole('switch', {
+      name: /検索に歌手名を含める/i,
+    });
+    expect(includeArtistSwitch).toBeChecked();
+
+    const textarea = screen.getByRole('textbox', {
+      name: /曲リスト・Xの投稿を貼り付け/i,
+    });
+    await user.click(textarea);
+    await user.paste(
+      [
+        '・さくらんぼキッス',
+        '・涙の誓い',
+        '・覚えてていいよ',
+        '・未知のデモ曲',
+      ].join('\n'),
+    );
+
+    // 1. ON（既定）: TrackCard の各フォールバック検索リンクが「歌手名 + 曲名」になっていること
+    const sakuranboCard = screen.getByTestId('track-card-ive-kotoko-sakuranbo-kiss');
+    const sakuranboYt = within(sakuranboCard).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    expect(sakuranboYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO さくらんぼキッス 〜爆発だも〜ん〜')}`,
+    );
+
+    const namidaCard = screen.getByTestId('track-card-ive-kotoko-namida-no-chikai');
+    const namidaYtm = within(namidaCard).getByRole('link', {
+      name: /YouTube Music で検索/i,
+    });
+    const namidaSpotify = within(namidaCard).getByRole('link', {
+      name: /Spotify で検索/i,
+    });
+    expect(namidaYtm).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${encodeURIComponent('KOTOKO 涙の誓い')}`,
+    );
+    expect(namidaSpotify).toHaveAttribute(
+      'href',
+      `https://open.spotify.com/search/${encodeURIComponent('KOTOKO 涙の誓い')}`,
+    );
+
+    const oboeteteCard = screen.getByTestId('track-card-ive-kotoko-oboetete-iiyo');
+    const oboeteteYtm = within(oboeteteCard).getByRole('link', {
+      name: /YouTube Music で検索/i,
+    });
+    expect(oboeteteYtm).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${encodeURIComponent('KOTOKO 覚えてていいよ')}`,
+    );
+
+    // 2. ON（既定）: UnmatchedSection に推定歌手バッジと3サービスの「歌手名 + 曲名」リンクが出ること
+    const unmatchedSection = screen.getByTestId('unmatched-section');
+    expect(within(unmatchedSection).getByText('推定歌手: KOTOKO')).toBeInTheDocument();
+
+    const unmatchedYt = within(unmatchedSection).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    const unmatchedYtm = within(unmatchedSection).getByRole('link', {
+      name: /YouTube Music で検索/i,
+    });
+    const unmatchedSpotify = within(unmatchedSection).getByRole('link', {
+      name: /Spotify で検索/i,
+    });
+    const expectedArtistQuery = encodeURIComponent('KOTOKO 未知のデモ曲');
+    expect(unmatchedYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${expectedArtistQuery}`,
+    );
+    expect(unmatchedYtm).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${expectedArtistQuery}`,
+    );
+    expect(unmatchedSpotify).toHaveAttribute(
+      'href',
+      `https://open.spotify.com/search/${expectedArtistQuery}`,
+    );
+
+    // 3. OFF へ切り替え: すべてのフォールバック URL が曲名のみ（歌手名なし）へ切り替わること
+    await user.click(includeArtistSwitch);
+    expect(includeArtistSwitch).not.toBeChecked();
+
+    expect(sakuranboYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('さくらんぼキッス 〜爆発だも〜ん〜')}`,
+    );
+    expect(namidaYtm).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${encodeURIComponent('涙の誓い')}`,
+    );
+    expect(namidaSpotify).toHaveAttribute(
+      'href',
+      `https://open.spotify.com/search/${encodeURIComponent('涙の誓い')}`,
+    );
+    expect(oboeteteYtm).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${encodeURIComponent('覚えてていいよ')}`,
+    );
+
+    const expectedTitleOnlyQuery = encodeURIComponent('未知のデモ曲');
+    expect(unmatchedYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${expectedTitleOnlyQuery}`,
+    );
+    expect(unmatchedYtm).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${expectedTitleOnlyQuery}`,
+    );
+    expect(unmatchedSpotify).toHaveAttribute(
+      'href',
+      `https://open.spotify.com/search/${expectedTitleOnlyQuery}`,
+    );
+
+    // 4. 英語 UI 切替でトグルラベル・推定歌手バッジ・未特定検索ボタンが英語化されること
+    const enButton = screen.getByRole('button', { name: 'EN' });
+    await user.click(enButton);
+    expect(
+      screen.getByRole('switch', { name: /Include artist in search/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(unmatchedSection).getByText('Detected artist: KOTOKO'),
+    ).toBeInTheDocument();
+    expect(
+      within(unmatchedSection).getByRole('link', { name: /Search YouTube Music/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(unmatchedSection).getByRole('link', { name: /Search Spotify/i }),
+    ).toBeInTheDocument();
+
+    // 5. 複数アーティスト混在ペーストではトグル ON でも推定歌手バッジが出ず、曲名のみで検索されること
+    await user.click(
+      screen.getByRole('switch', { name: /Include artist in search/i }),
+    );
+    await user.click(screen.getByRole('button', { name: /Clear/i }));
+    await user.click(
+      screen.getByRole('textbox', { name: /Paste song list or X post/i }),
+    );
+    await user.paste('・Re-sublimity\n・緋色の空\n・未知のデモ曲');
+
+    const multiUnmatched = screen.getByTestId('unmatched-section');
+    expect(
+      within(multiUnmatched).queryByText(/Detected artist:/i),
+    ).not.toBeInTheDocument();
+    expect(
+      within(multiUnmatched).getByRole('link', { name: /Search YouTube \(/i }),
+    ).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${expectedTitleOnlyQuery}`,
+    );
+  });
 });

@@ -76,7 +76,7 @@ describe('searchLinks', () => {
       'KOTOKO',
     );
     const expectedQuery = encodeURIComponent(
-      'さくらんぼキッス 〜爆発だも〜ん〜 KOTOKO',
+      'KOTOKO さくらんぼキッス 〜爆発だも〜ん〜',
     );
 
     expect(links.youtube).toBe(

@@ -10,6 +10,8 @@ export interface Messages {
   appSubtitle: string;
   header: {
     languageGroupLabel: string;
+    includeArtistToggleLabel: string;
+    includeArtistToggleHint: string;
     r18ToggleLabel: string;
     r18ToggleHint: string;
   };
@@ -72,7 +74,10 @@ export interface Messages {
   unmatched: {
     heading: string;
     description: string;
+    resolvedArtistBadge: (artist: string) => string;
     searchYoutube: string;
+    searchYoutubeMusic: string;
+    searchSpotify: string;
   };
   footer: {
     attributionPrefix: string;
@@ -124,6 +129,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       "I've サウンド＆KOTOKO 楽曲を雑コピペから瞬時に仕分け、サブスク直リンクへ誘導",
     header: {
       languageGroupLabel: '表示言語切替',
+      includeArtistToggleLabel: '検索に歌手名を含める',
+      includeArtistToggleHint: '直接リンクがない曲の検索を「歌手名 + 曲名」にします',
       r18ToggleLabel: 'R-18 作品名を表示',
       r18ToggleHint: 'OFF の間は R-18 タイアップ作品名を伏せて表示します',
     },
@@ -220,8 +227,11 @@ export const MESSAGES: Record<Locale, Messages> = {
     unmatched: {
       heading: '特定できなかった候補',
       description:
-        'データベースに一致しなかった語句です。YouTube でそのまま検索できます。',
+        'データベースに一致しなかった語句です。YouTube / YouTube Music / Spotify でそのまま検索できます。',
+      resolvedArtistBadge: (artist) => `推定歌手: ${artist}`,
       searchYoutube: 'YouTube で検索',
+      searchYoutubeMusic: 'YouTube Music で検索',
+      searchSpotify: 'Spotify で検索',
     },
     footer: {
       attributionPrefix: '楽曲・タイアップメタデータの一部は ',
@@ -239,6 +249,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       "Instantly split messy I've Sound & KOTOKO song posts into direct streaming links",
     header: {
       languageGroupLabel: 'Display language',
+      includeArtistToggleLabel: 'Include artist in search',
+      includeArtistToggleHint:
+        'Search fallback uses "Artist + Title" when artist is known',
       r18ToggleLabel: 'Show R-18 titles',
       r18ToggleHint: 'Masks adult (R-18) game tie-up titles while OFF',
     },
@@ -336,8 +349,11 @@ export const MESSAGES: Record<Locale, Messages> = {
     unmatched: {
       heading: 'Unmatched fragments',
       description:
-        'These fragments were not found in the catalog. You can search them directly on YouTube.',
+        'These fragments were not found in the catalog. You can search them directly on YouTube, YouTube Music, or Spotify.',
+      resolvedArtistBadge: (artist) => `Detected artist: ${artist}`,
       searchYoutube: 'Search YouTube',
+      searchYoutubeMusic: 'Search YouTube Music',
+      searchSpotify: 'Search Spotify',
     },
     footer: {
       attributionPrefix: 'Track and tie-up metadata compiled in part from ',

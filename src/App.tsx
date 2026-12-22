@@ -39,12 +39,15 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
     () => initialLocale ?? detectInitialLocale(),
   );
   const [showAllR18, setShowAllR18] = useState(false);
+  const [includeArtistInSearch, setIncludeArtistInSearch] = useState(true);
   const [rawInput, setRawInput] = useState('');
   const [db, setDb] = useState<TrackDatabase | null>(() => initialDb ?? null);
   const [isLoadingDb, setIsLoadingDb] = useState(() => !initialDb);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
+  const includeArtistSwitchId = useId();
+  const includeArtistHintId = useId();
   const r18SwitchId = useId();
   const messages = MESSAGES[locale];
 
@@ -151,9 +154,35 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            {/* フォールバック検索に歌手名を含めるスイッチ */}
+            <label
+              htmlFor={includeArtistSwitchId}
+              title={messages.header.includeArtistToggleHint}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-700/90 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-cyan-400/60"
+            >
+              <input
+                id={includeArtistSwitchId}
+                type="checkbox"
+                role="switch"
+                checked={includeArtistInSearch}
+                onChange={(event) =>
+                  setIncludeArtistInSearch(event.target.checked)
+                }
+                aria-describedby={includeArtistHintId}
+                className="ive-switch-input ive-switch-cyan"
+              />
+              <span className="select-none">
+                {messages.header.includeArtistToggleLabel}
+              </span>
+              <span id={includeArtistHintId} className="sr-only">
+                {messages.header.includeArtistToggleHint}
+              </span>
+            </label>
+
             {/* 全体 R-18 作品名表示スイッチ */}
             <label
               htmlFor={r18SwitchId}
+              title={messages.header.r18ToggleHint}
               className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-700/90 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-fuchsia-400/60"
             >
               <input
@@ -347,6 +376,7 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
                     locale={locale}
                     messages={messages}
                     showAllR18={showAllR18}
+                    includeArtistInSearch={includeArtistInSearch}
                   />
                 </li>
               ))}
@@ -358,6 +388,8 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
         {parseResult && parseResult.unmatched.length > 0 && (
           <UnmatchedSection
             unmatched={parseResult.unmatched}
+            resolvedArtist={parseResult.resolvedArtist}
+            includeArtistInSearch={includeArtistInSearch}
             messages={messages}
           />
         )}
