@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "db:build": "tsx scripts/validate-seed.ts"
+    "db:build": "tsx scripts/pipeline/buildDb.ts"
   },
   "dependencies": {
     "react": "^19.0.0",
