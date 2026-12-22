@@ -9,6 +9,7 @@ import {
   type Locale,
 } from './i18n/messages';
 import type { TrackDatabase } from './types/track';
+import { useReadTracks } from './utils/readTracks';
 
 export interface AppProps {
   /** テストや事前注入用の楽曲データベース（未指定時は ./data/tracks.json を取得する） */
@@ -45,6 +46,8 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
   const [isLoadingDb, setIsLoadingDb] = useState(() => !initialDb);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const { isRead, markRead, toggleRead, clearAllRead, readCount } =
+    useReadTracks();
 
   const includeArtistSwitchId = useId();
   const includeArtistHintId = useId();
@@ -278,11 +281,8 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
 
         {/* 仕分け結果サマリーバー */}
         {db && parseResult && (
-          <div
-            aria-live="polite"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/25 bg-slate-900/75 px-3.5 py-2.5 text-xs sm:text-sm"
-          >
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/25 bg-slate-900/75 px-3.5 py-2.5 text-xs sm:text-sm">
+            <div aria-live="polite" className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center rounded-full bg-cyan-400/15 px-2.5 py-0.5 font-semibold text-cyan-200">
                 {messages.status.summaryMatched(parseResult.matches.length)}
               </span>
@@ -291,13 +291,54 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
                   {messages.status.summaryUnmatched(parseResult.unmatched.length)}
                 </span>
               )}
+              {readCount > 0 && (
+                <span
+                  data-testid="read-count-badge"
+                  className="inline-flex items-center rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-200"
+                >
+                  {messages.status.summaryRead(readCount)}
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-3 font-mono text-xs text-slate-300">
-              <span>{messages.status.elapsedMs(parseResult.elapsedMs)}</span>
-              <span className="hidden sm:inline">
-                {messages.status.catalogCount(db.tracks.length)}
-              </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {readCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAllRead}
+                  title={messages.status.resetReadHint}
+                  className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-slate-600/90 bg-slate-800/90 px-2.5 py-1 text-xs font-semibold text-slate-100 transition hover:border-rose-400/60 hover:bg-rose-950/50 hover:text-rose-100"
+                >
+                  {messages.status.resetReadButton}
+                </button>
+              )}
+              <div className="flex items-center gap-3 font-mono text-xs text-slate-300">
+                <span>{messages.status.elapsedMs(parseResult.elapsedMs)}</span>
+                <span className="hidden sm:inline">
+                  {messages.status.catalogCount(db.tracks.length)}
+                </span>
+              </div>
             </div>
+          </div>
+        )}
+
+        {/* 入力が空でもブラウザ保存済みの既読マークがあれば件数表示＆一括リセットを提供 */}
+        {db && !parseResult && readCount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-slate-900/75 px-3.5 py-2 text-xs sm:text-sm">
+            <span
+              data-testid="read-count-badge"
+              aria-live="polite"
+              className="inline-flex items-center rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-200"
+            >
+              {messages.status.summaryRead(readCount)}
+            </span>
+            <button
+              type="button"
+              onClick={clearAllRead}
+              title={messages.status.resetReadHint}
+              className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-slate-600/90 bg-slate-800/90 px-2.5 py-1 text-xs font-semibold text-slate-100 transition hover:border-rose-400/60 hover:bg-rose-950/50 hover:text-rose-100"
+            >
+              {messages.status.resetReadButton}
+            </button>
           </div>
         )}
 
@@ -377,6 +418,9 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
                     messages={messages}
                     showAllR18={showAllR18}
                     includeArtistInSearch={includeArtistInSearch}
+                    isRead={isRead(match.track.id)}
+                    onMarkRead={markRead}
+                    onToggleRead={toggleRead}
                   />
                 </li>
               ))}
@@ -391,6 +435,9 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
             resolvedArtist={parseResult.resolvedArtist}
             includeArtistInSearch={includeArtistInSearch}
             messages={messages}
+            isRead={isRead}
+            onMarkRead={markRead}
+            onToggleRead={toggleRead}
           />
         )}
       </main>

@@ -35,6 +35,9 @@ export interface Messages {
     catalogCount: (count: number) => string;
     summaryMatched: (count: number) => string;
     summaryUnmatched: (count: number) => string;
+    summaryRead: (count: number) => string;
+    resetReadButton: string;
+    resetReadHint: string;
     elapsedMs: (ms: number) => string;
   };
   emptyState: {
@@ -72,6 +75,10 @@ export interface Messages {
     searchSpotify: string;
     alternativesSummary: (count: number) => string;
     directLinkTag: string;
+    readBadge: string;
+    unreadAction: string;
+    markReadHint: string;
+    markUnreadHint: string;
   };
   unmatched: {
     heading: string;
@@ -160,6 +167,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       catalogCount: (count) => `収録DB: ${count.toLocaleString()} 曲`,
       summaryMatched: (count) => `${count} 曲を特定`,
       summaryUnmatched: (count) => `未特定 ${count} 件`,
+      summaryRead: (count) => `既読 ${count} 件`,
+      resetReadButton: '既読をリセット',
+      resetReadHint: 'ブラウザに保存されている既読マークをすべて解除します',
       elapsedMs: (ms) => `${Math.max(1, Math.round(ms))} ms`,
     },
     emptyState: {
@@ -227,6 +237,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       searchSpotify: 'Spotify で検索',
       alternativesSummary: (count) => `他の候補・別バージョン (${count}件)`,
       directLinkTag: '直リンク',
+      readBadge: '✓ 既読',
+      unreadAction: '既読にする',
+      markReadHint: 'クリックして既読にする',
+      markUnreadHint: 'クリックして未読に戻す',
     },
     unmatched: {
       heading: '特定できなかった候補',
@@ -284,6 +298,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       summaryMatched: (count) =>
         `${count} ${count === 1 ? 'track' : 'tracks'} matched`,
       summaryUnmatched: (count) => `${count} unmatched`,
+      summaryRead: (count) => `${count} checked`,
+      resetReadButton: 'Reset checked',
+      resetReadHint: 'Clear all saved checked marks from this browser',
       elapsedMs: (ms) => `${Math.max(1, Math.round(ms))} ms`,
     },
     emptyState: {
@@ -351,6 +368,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       searchSpotify: 'Search Spotify',
       alternativesSummary: (count) => `Other candidates / versions (${count})`,
       directLinkTag: 'Direct',
+      readBadge: '✓ Checked',
+      unreadAction: 'Mark checked',
+      markReadHint: 'Click to mark as checked',
+      markUnreadHint: 'Click to mark as unread',
     },
     unmatched: {
       heading: 'Unmatched fragments',

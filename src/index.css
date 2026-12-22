@@ -19,6 +19,20 @@
   background: rgba(12, 18, 34, 0.88);
   border: 1px solid rgba(56, 189, 248, 0.22);
   box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+/* 既読（チェック済み）カードの控えめなトーンダウン表現（未読曲が自然に際立つ） */
+.ive-panel-read {
+  background: rgba(10, 15, 28, 0.72);
+  border-color: rgba(52, 211, 153, 0.32);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.3);
+  opacity: 0.82;
+}
+
+.ive-panel-read:hover,
+.ive-panel-read:focus-within {
+  opacity: 0.96;
 }
 
 /* キーボードフォーカスリング（WCAG 2.4.7 / 1.4.11 準拠の高コントラストアウトライン） */
@@ -111,6 +125,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ive-panel,
   .ive-switch-input,
   .ive-switch-input::before,
   .ive-disclosure-summary::before {
@@ -122,6 +137,11 @@
 @media (forced-colors: active) {
   .ive-panel {
     border: 1px solid CanvasText;
+  }
+
+  .ive-panel-read {
+    border-style: dashed;
+    opacity: 1;
   }
 
   .ive-switch-input {

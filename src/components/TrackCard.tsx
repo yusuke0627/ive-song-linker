@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import type { MatchedTrack } from '../engine/matcher';
 import { buildFallbackSearchLinks } from '../engine/searchLinks';
 import type { Locale, Messages } from '../i18n/messages';
@@ -15,6 +15,12 @@ export interface TrackCardProps {
   showAllR18: boolean;
   /** フォールバック検索クエリに歌手名を含めるか（既定値: true） */
   includeArtistInSearch?: boolean;
+  /** この楽曲が既読（チェック済み）かどうか */
+  isRead?: boolean;
+  /** 楽曲リンククリック時に既読として記録するコールバック */
+  onMarkRead?: (trackId: string) => void;
+  /** 既読／未読を手動トグルするコールバック */
+  onToggleRead?: (trackId: string) => void;
 }
 
 /** 表示言語に合わせてアーティスト名文字列を整形する */
@@ -123,6 +129,8 @@ interface StreamingActionsProps {
   messages: Messages;
   includeArtistInSearch: boolean;
   compact?: boolean;
+  /** いずれかの配信・検索リンクがクリック（中クリック含む）されたときの通知 */
+  onLinkActivate?: () => void;
 }
 
 /**
@@ -135,6 +143,7 @@ function StreamingActions({
   messages,
   includeArtistInSearch,
   compact = false,
+  onLinkActivate,
 }: StreamingActionsProps) {
   const { spotify: spStatus, youtubeMusic: ytStatus } = track.availability;
   const spLink =
@@ -155,6 +164,16 @@ function StreamingActions({
 
   const buttonHeight = compact ? 'min-h-9 px-3 py-1.5 text-xs' : 'min-h-11 px-4 py-2 text-sm';
 
+  // 左クリック・中クリック（ホイールクリック）のいずれでも既読マークを付与する
+  const handleLinkClick = () => {
+    onLinkActivate?.();
+  };
+  const handleLinkAuxClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button === 1) {
+      onLinkActivate?.();
+    }
+  };
+
   // YouTube Music とは明確に区別した通常版 YouTube（歌手名 + 曲名）検索リンク（全カード共通で 1 件のみ描画）
   const regularYoutubeSearchButton = (
     <a
@@ -162,6 +181,8 @@ function StreamingActions({
       target="_blank"
       rel="noopener noreferrer"
       title={messages.track.searchYoutubeHint}
+      onClick={handleLinkClick}
+      onAuxClick={handleLinkAuxClick}
       className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-cyan-400/50 bg-slate-900/90 font-medium text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-950/60`}
     >
       <YoutubeVideoIcon />
@@ -225,6 +246,8 @@ function StreamingActions({
             href={fallback.youtubeMusic}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkAuxClick}
             className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-rose-400/45 bg-slate-900/90 font-medium text-rose-100 transition hover:border-rose-300 hover:bg-rose-950/50`}
           >
             <SearchIcon />
@@ -239,6 +262,8 @@ function StreamingActions({
             href={fallback.spotify}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkAuxClick}
             className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-emerald-400/45 bg-slate-900/90 font-medium text-emerald-100 transition hover:border-emerald-300 hover:bg-emerald-950/50`}
           >
             <SearchIcon />
@@ -308,6 +333,8 @@ function StreamingActions({
             href={ytLink.url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkAuxClick}
             className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-rose-400/70 bg-rose-600/90 font-semibold text-white shadow-sm shadow-rose-950/40 transition hover:bg-rose-500`}
           >
             <PlayIcon />
@@ -322,6 +349,8 @@ function StreamingActions({
             href={fallback.youtubeMusic}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkAuxClick}
             className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-rose-400/45 bg-slate-900/90 font-medium text-rose-100 transition hover:border-rose-300 hover:bg-rose-950/50`}
           >
             <SearchIcon />
@@ -339,6 +368,8 @@ function StreamingActions({
             href={spLink.url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkAuxClick}
             className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-emerald-400/70 bg-emerald-600/90 font-semibold text-white shadow-sm shadow-emerald-950/40 transition hover:bg-emerald-500`}
           >
             <PlayIcon />
@@ -353,6 +384,8 @@ function StreamingActions({
             href={fallback.spotify}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkAuxClick}
             className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-emerald-400/45 bg-slate-900/90 font-medium text-emerald-100 transition hover:border-emerald-300 hover:bg-emerald-950/50`}
           >
             <SearchIcon />
@@ -378,6 +411,9 @@ export function TrackCard({
   messages,
   showAllR18,
   includeArtistInSearch = true,
+  isRead = false,
+  onMarkRead,
+  onToggleRead,
 }: TrackCardProps) {
   const { track, matchedText, matchReason, alternatives } = match;
   const artistsLabel = formatArtists(track, locale);
@@ -386,24 +422,33 @@ export function TrackCard({
     track.availability.spotify === 'unreleased' &&
     track.availability.youtubeMusic === 'unreleased';
 
+  const handleMarkTrackRead = () => {
+    onMarkRead?.(track.id);
+  };
+
   return (
     <article
       data-testid={`track-card-${track.id}`}
-      className="ive-panel relative overflow-hidden rounded-2xl p-4 sm:p-5"
+      data-read={isRead ? 'true' : 'false'}
+      className={`ive-panel relative overflow-hidden rounded-2xl p-4 sm:p-5 ${
+        isRead ? 'ive-panel-read' : ''
+      }`}
     >
-      {/* カード上部の控えめなネオンアクセントライン */}
+      {/* カード上部の控えめなネオンアクセントライン（既読時は落ち着いたエメラルドトーンへ切替） */}
       <div
         aria-hidden="true"
         className={`absolute inset-x-0 top-0 h-0.5 ${
-          bothUnreleased
-            ? 'bg-gradient-to-r from-amber-400/80 via-orange-400/70 to-transparent'
-            : 'bg-gradient-to-r from-cyan-400/85 via-indigo-400/70 to-fuchsia-400/55'
+          isRead
+            ? 'bg-gradient-to-r from-emerald-400/65 via-teal-400/40 to-transparent'
+            : bothUnreleased
+              ? 'bg-gradient-to-r from-amber-400/80 via-orange-400/70 to-transparent'
+              : 'bg-gradient-to-r from-cyan-400/85 via-indigo-400/70 to-fuchsia-400/55'
         }`}
       />
 
-      {/* ヘッダー部：正式曲名・バージョン・アーティスト・アルバム */}
+      {/* ヘッダー部：正式曲名・バージョン・既読トグル・アーティスト・アルバム */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-bold tracking-tight text-white sm:text-xl">
               {track.title}
@@ -413,6 +458,28 @@ export function TrackCard({
                 {messages.track.versionTypes[track.versionType]}
               </span>
             )}
+            <button
+              type="button"
+              aria-pressed={isRead}
+              onClick={() => onToggleRead?.(track.id)}
+              title={
+                isRead
+                  ? messages.track.markUnreadHint
+                  : messages.track.markReadHint
+              }
+              className={`inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                isRead
+                  ? 'border-emerald-400/65 bg-emerald-500/20 text-emerald-200 hover:border-emerald-300 hover:bg-emerald-500/30'
+                  : 'border-slate-700/85 bg-slate-900/75 text-slate-300 hover:border-cyan-400/55 hover:text-cyan-100'
+              }`}
+            >
+              <span>
+                {isRead
+                  ? messages.track.readBadge
+                  : messages.track.unreadAction}
+                <span className="sr-only"> ({track.title})</span>
+              </span>
+            </button>
           </div>
 
           {/* 入力テキスト内の一致スニペット表示 */}
@@ -454,6 +521,7 @@ export function TrackCard({
           track={track}
           messages={messages}
           includeArtistInSearch={includeArtistInSearch}
+          onLinkActivate={handleMarkTrackRead}
         />
       </div>
 
@@ -499,6 +567,7 @@ export function TrackCard({
                     messages={messages}
                     includeArtistInSearch={includeArtistInSearch}
                     compact
+                    onLinkActivate={handleMarkTrackRead}
                   />
                 </li>
               );
