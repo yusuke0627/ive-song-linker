@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,6 +9,10 @@ import { SAMPLE_PRESETS } from '../../src/data/samples';
 import { parseAndMatchTracks } from '../../src/engine/matcher';
 import { detectInitialLocale } from '../../src/i18n/messages';
 import type { TrackDatabase } from '../../src/types/track';
+import {
+  READ_TRACKS_STORAGE_KEY,
+  buildUnmatchedReadKey,
+} from '../../src/utils/readTracks';
 
 /** data/seed-tracks.json を読み込んでテスト用 DB を生成する */
 function loadSeedDb(): TrackDatabase {
@@ -24,6 +28,7 @@ function loadPublicDb(): TrackDatabase {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
 });
 
 describe('App UI (Task 4)', () => {
@@ -804,5 +809,192 @@ describe('App UI (Task 4)', () => {
         `https://www.youtube.com/results?search_query=${encodeURIComponent(testCase.query)}`,
       );
     }
+  });
+
+  it('test_marks_tracks_read_on_link_click_persists_to_localStorage_and_restores_on_remount', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App initialDb={seedDb} initialLocale="ja" />);
+
+    const textarea = screen.getByRole('textbox', {
+      name: /曲リスト・Xの投稿を貼り付け/i,
+    });
+    await user.click(textarea);
+    await user.paste('・Re-sublimity\n・Shooting Star\n・さくらんぼキッス');
+
+    // 初期状態では既読 0 件のためリセットボタンは非表示
+    expect(
+      screen.queryByRole('button', { name: '既読をリセット' }),
+    ).not.toBeInTheDocument();
+
+    // 1. YouTube Music リンククリックで Re-sublimity が自動既読化されること
+    const resubCard = screen.getByTestId('track-card-ive-kotoko-re-sublimity');
+    expect(resubCard).toHaveAttribute('data-read', 'false');
+    const resubYtmLink = within(resubCard).getByRole('link', {
+      name: 'YouTube Music (Re-sublimity)',
+    });
+    await user.click(resubYtmLink);
+
+    expect(resubCard).toHaveAttribute('data-read', 'true');
+    expect(resubCard).toHaveClass('ive-panel-read');
+    const resubReadToggle = within(resubCard).getByRole('button', {
+      name: /✓ 既読.*Re-sublimity/,
+    });
+    expect(resubReadToggle).toHaveAttribute('aria-pressed', 'true');
+    // 既読後もリンクは引き続きクリック可能であること
+    expect(resubYtmLink).toHaveAttribute(
+      'href',
+      'https://music.youtube.com/watch?v=ReSubSeed01',
+    );
+
+    // 2. Spotify リンクの中クリック（auxclick button === 1）で Shooting Star が自動既読化されること
+    const shootingCard = screen.getByTestId(
+      'track-card-ive-kotoko-shooting-star',
+    );
+    const shootingSpotify = within(shootingCard).getByRole('link', {
+      name: 'Spotify (Shooting Star)',
+    });
+    fireEvent(
+      shootingSpotify,
+      new MouseEvent('auxclick', { bubbles: true, button: 1 }),
+    );
+    expect(shootingCard).toHaveAttribute('data-read', 'true');
+
+    // 3. 通常版 YouTube 検索リンククリックで さくらんぼキッス が自動既読化されること
+    const sakuranboCard = screen.getByTestId(
+      'track-card-ive-kotoko-sakuranbo-kiss',
+    );
+    const sakuranboYt = within(sakuranboCard).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    await user.click(sakuranboYt);
+    expect(sakuranboCard).toHaveAttribute('data-read', 'true');
+
+    // localStorage とサマリー表示に 3 件が反映されていること
+    expect(screen.getByTestId('read-count-badge')).toHaveTextContent('既読 3 件');
+    const stored = JSON.parse(
+      window.localStorage.getItem(READ_TRACKS_STORAGE_KEY) ?? '[]',
+    ) as string[];
+    expect(stored).toEqual(
+      expect.arrayContaining([
+        'ive-kotoko-re-sublimity',
+        'ive-kotoko-shooting-star',
+        'ive-kotoko-sakuranbo-kiss',
+      ]),
+    );
+
+    // 4. アンマウント→再マウント（ページリロード相当）でも既読状態が復元されること
+    unmount();
+    render(<App initialDb={seedDb} initialLocale="ja" />);
+
+    // 入力前でも保存済みの既読件数とリセットボタンが確認できること
+    expect(screen.getByTestId('read-count-badge')).toHaveTextContent('既読 3 件');
+
+    const reloadedTextarea = screen.getByRole('textbox', {
+      name: /曲リスト・Xの投稿を貼り付け/i,
+    });
+    await user.click(reloadedTextarea);
+    await user.paste('・Re-sublimity\n・緋色の空');
+
+    const restoredResub = screen.getByTestId(
+      'track-card-ive-kotoko-re-sublimity',
+    );
+    const unreadHishoku = screen.getByTestId(
+      'track-card-ive-kawada-hishoku-no-sora',
+    );
+    expect(restoredResub).toHaveAttribute('data-read', 'true');
+    expect(
+      within(restoredResub).getByRole('button', { name: /✓ 既読/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(unreadHishoku).toHaveAttribute('data-read', 'false');
+  });
+
+  it('test_toggles_individual_read_state_marks_unmatched_and_resets_all_with_i18n', async () => {
+    const user = userEvent.setup();
+    render(<App initialDb={seedDb} initialLocale="ja" />);
+
+    const textarea = screen.getByRole('textbox', {
+      name: /曲リスト・Xの投稿を貼り付け/i,
+    });
+    await user.click(textarea);
+    await user.paste('・Re-sublimity\n・幻のI\'ve未登録ソング');
+
+    const resubCard = screen.getByTestId('track-card-ive-kotoko-re-sublimity');
+
+    // 手動トグルで未読→既読→未読に切り替えられ、localStorage も更新されること
+    const unreadToggle = within(resubCard).getByRole('button', {
+      name: /既読にする.*Re-sublimity/,
+    });
+    expect(unreadToggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(unreadToggle);
+    expect(resubCard).toHaveAttribute('data-read', 'true');
+    expect(
+      JSON.parse(window.localStorage.getItem(READ_TRACKS_STORAGE_KEY) ?? '[]'),
+    ).toEqual(['ive-kotoko-re-sublimity']);
+
+    const readToggle = within(resubCard).getByRole('button', {
+      name: /✓ 既読.*Re-sublimity/,
+    });
+    await user.click(readToggle);
+    expect(resubCard).toHaveAttribute('data-read', 'false');
+    expect(window.localStorage.getItem(READ_TRACKS_STORAGE_KEY)).toBeNull();
+
+    // 再び既読化し、さらに UnmatchedSection のリンククリックで未特定候補も既読化されること
+    await user.click(
+      within(resubCard).getByRole('link', { name: 'Spotify (Re-sublimity)' }),
+    );
+    const unmatchedSection = screen.getByTestId('unmatched-section');
+    const unmatchedYtLink = within(unmatchedSection).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    await user.click(unmatchedYtLink);
+
+    const unmatchedToggle = within(unmatchedSection).getByRole('button', {
+      name: /✓ 既読.*幻のI've未登録ソング/,
+    });
+    expect(unmatchedToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(unmatchedToggle.closest('li')).toHaveAttribute('data-read', 'true');
+    expect(screen.getByTestId('read-count-badge')).toHaveTextContent('既読 2 件');
+    expect(
+      JSON.parse(window.localStorage.getItem(READ_TRACKS_STORAGE_KEY) ?? '[]'),
+    ).toEqual(
+      expect.arrayContaining([
+        'ive-kotoko-re-sublimity',
+        buildUnmatchedReadKey("幻のI've未登録ソング"),
+      ]),
+    );
+
+    // 英語 UI に切り替えると既読バッジ・件数・リセットボタンが英語化されること
+    await user.click(screen.getByRole('button', { name: 'EN' }));
+    expect(screen.getByTestId('read-count-badge')).toHaveTextContent(
+      '2 checked',
+    );
+    expect(
+      within(resubCard).getByRole('button', { name: /✓ Checked.*Re-sublimity/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(unmatchedSection).getByRole('button', {
+        name: /✓ Checked.*幻のI've未登録ソング/,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const resetButton = screen.getByRole('button', { name: 'Reset checked' });
+    await user.click(resetButton);
+
+    // 一括リセットで楽曲カード・未特定候補・localStorage がすべて未読に戻ること
+    expect(resubCard).toHaveAttribute('data-read', 'false');
+    expect(
+      within(resubCard).getByRole('button', {
+        name: /Mark checked.*Re-sublimity/,
+      }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      within(unmatchedSection).getByRole('button', {
+        name: /Mark checked.*幻のI've未登録ソング/,
+      }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.queryByRole('button', { name: 'Reset checked' }),
+    ).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(READ_TRACKS_STORAGE_KEY)).toBeNull();
   });
 });
