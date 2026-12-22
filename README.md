@@ -45,11 +45,6 @@ export SPOTIFY_CLIENT_ID="your_client_id" SPOTIFY_CLIENT_SECRET="your_client_sec
 npm run db:build -- --live
 ```
 
-## ドキュメント
-
-- 設計書: [docs/superpowers/specs/2026-12-22-ive-song-linker-design.md](docs/superpowers/specs/2026-12-22-ive-song-linker-design.md)
-- 実装計画: [docs/superpowers/plans/2026-12-22-ive-song-linker.md](docs/superpowers/plans/2026-12-22-ive-song-linker.md)
-
 ## データ出典・ライセンス
 
 楽曲メタデータの一部は [Wikipedia 日本語版](https://ja.wikipedia.org/)（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）、[MusicBrainz](https://musicbrainz.org/)、[VNDB](https://vndb.org/) の公開 API からオフラインで収集しています。
