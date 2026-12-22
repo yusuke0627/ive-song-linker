@@ -59,6 +59,11 @@
   background-color: #a21caf;
 }
 
+.ive-switch-cyan:checked {
+  border-color: #22d3ee;
+  background-color: #0891b2;
+}
+
 .ive-switch-input:checked::before {
   transform: translateX(1rem);
   background-color: #ffffff;

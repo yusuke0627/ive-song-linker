@@ -48,8 +48,10 @@ export interface MatchedTrack {
 export interface UnmatchedFragment {
   /** 未特定テキスト断片 */
   text: string;
-  /** 安全にエンコードされた YouTube 検索 URL */
+  /** 安全にエンコードされた YouTube 検索 URL（確定歌手名があれば「歌手名 + 断片」を使用） */
   youtubeSearchUrl: string;
+  /** 入力全体から単一に確定できた推定歌手名（未確定時は省略） */
+  inferredArtist?: string;
 }
 
 /** 仕分けエンジンの出力全体 */
@@ -58,6 +60,8 @@ export interface ParseResult {
   matches: MatchedTrack[];
   /** 未特定候補一覧（単なる感想文・ノイズは除外済み） */
   unmatched: UnmatchedFragment[];
+  /** 入力全体から矛盾なく単一に確定できた歌手名（複数・不明時は null） */
+  resolvedArtist: string | null;
   /** 処理所要時間（ミリ秒） */
   elapsedMs: number;
 }
@@ -107,6 +111,8 @@ interface TrackSearchIndex {
   shortEntriesByArtist: Map<string, DictionaryEntry[]>;
   artistNamesSorted: string[];
   knownArtistSet: Set<string>;
+  /** 正規化アーティストキーから代表表示名（例: "mami kawada" -> "川田まみ"）へのマップ */
+  canonicalArtistByKey: Map<string, string>;
   trackArtistKeys: Map<string, Set<string>>;
 }
 
@@ -215,6 +221,7 @@ function getOrBuildIndex(db: TrackDatabase): TrackSearchIndex {
   const fuzzyBucketsByLength = new Map<number, DictionaryEntry[]>();
   const shortEntriesByArtist = new Map<string, DictionaryEntry[]>();
   const knownArtistSet = new Set<string>();
+  const canonicalArtistByKey = new Map<string, string>();
   const trackArtistKeys = new Map<string, Set<string>>();
 
   const seenEntryKeys = new Set<string>();
@@ -308,11 +315,47 @@ function getOrBuildIndex(db: TrackDatabase): TrackSearchIndex {
     }
 
     const artistKeySet = new Set<string>();
-    for (const artist of [...track.artists, ...track.artistRomaji]) {
-      const artistKey = normalizeForSearch(artist);
-      if (artistKey) {
-        artistKeySet.add(artistKey);
-        knownArtistSet.add(artistKey);
+    for (let i = 0; i < track.artists.length; i++) {
+      const rawArtist = track.artists[i]?.trim();
+      if (rawArtist) {
+        const artistKey = normalizeForSearch(rawArtist);
+        if (artistKey) {
+          artistKeySet.add(artistKey);
+          knownArtistSet.add(artistKey);
+          if (!canonicalArtistByKey.has(artistKey)) {
+            canonicalArtistByKey.set(artistKey, rawArtist);
+          }
+        }
+      }
+
+      const rawRomaji = track.artistRomaji[i]?.trim();
+      if (rawRomaji) {
+        const romajiKey = normalizeForSearch(rawRomaji);
+        if (romajiKey) {
+          artistKeySet.add(romajiKey);
+          knownArtistSet.add(romajiKey);
+          if (!canonicalArtistByKey.has(romajiKey)) {
+            canonicalArtistByKey.set(romajiKey, rawArtist || rawRomaji);
+          }
+        }
+      }
+    }
+
+    // artistRomaji が artists より多い場合も正規化キーと代表表示名を登録する
+    for (let i = track.artists.length; i < track.artistRomaji.length; i++) {
+      const rawRomaji = track.artistRomaji[i]?.trim();
+      if (!rawRomaji) {
+        continue;
+      }
+      const romajiKey = normalizeForSearch(rawRomaji);
+      if (romajiKey) {
+        artistKeySet.add(romajiKey);
+        knownArtistSet.add(romajiKey);
+        if (!canonicalArtistByKey.has(romajiKey)) {
+          const singlePrimary =
+            track.artists.length === 1 ? track.artists[0]?.trim() : undefined;
+          canonicalArtistByKey.set(romajiKey, singlePrimary || rawRomaji);
+        }
       }
     }
     trackArtistKeys.set(track.id, artistKeySet);
@@ -375,6 +418,7 @@ function getOrBuildIndex(db: TrackDatabase): TrackSearchIndex {
     shortEntriesByArtist,
     artistNamesSorted,
     knownArtistSet,
+    canonicalArtistByKey,
     trackArtistKeys,
   };
 
@@ -982,6 +1026,49 @@ function isPlausibleUnmatchedFragment(
 }
 
 /**
+ * 入力テキスト内で明示言及されたアーティストと特定済み楽曲のアーティストを突き合わせ、
+ * 矛盾のない単一の確定アーティスト名を判定する。
+ * 複数の異なるアーティストが検出された場合は誤付与防止のため null を返す。
+ */
+function resolveUnambiguousArtist(
+  globalArtists: ReadonlySet<string>,
+  matches: readonly MatchedTrack[],
+  index: TrackSearchIndex,
+): string | null {
+  const canonicalArtists = new Set<string>();
+
+  for (const artistKey of globalArtists) {
+    const canonical = index.canonicalArtistByKey.get(artistKey);
+    if (canonical) {
+      canonicalArtists.add(canonical);
+    }
+  }
+
+  for (const match of matches) {
+    // アーティスト情報を持たない楽曲が混在している場合は単一確定とみなさない
+    if (match.track.artists.length === 0) {
+      return null;
+    }
+    for (const rawArtist of match.track.artists) {
+      const trimmed = rawArtist.trim();
+      if (!trimmed) {
+        continue;
+      }
+      const key = normalizeForSearch(trimmed);
+      const canonical = index.canonicalArtistByKey.get(key) ?? trimmed;
+      canonicalArtists.add(canonical);
+    }
+  }
+
+  if (canonicalArtists.size !== 1) {
+    return null;
+  }
+
+  const [onlyArtist] = canonicalArtists;
+  return onlyArtist ?? null;
+}
+
+/**
  * 雑コピペテキストを解析し、楽曲データベースと照合して仕分け結果を返す。
  */
 export function parseAndMatchTracks(
@@ -994,6 +1081,7 @@ export function parseAndMatchTracks(
     return {
       matches: [],
       unmatched: [],
+      resolvedArtist: null,
       elapsedMs: performance.now() - startMs,
     };
   }
@@ -1014,6 +1102,7 @@ export function parseAndMatchTracks(
     return {
       matches: [],
       unmatched: [],
+      resolvedArtist: null,
       elapsedMs: performance.now() - startMs,
     };
   }
@@ -1512,6 +1601,9 @@ export function parseAndMatchTracks(
       alternatives: Array.from(acc.alternativeMap.values()),
     }));
 
+  // 入力全体から単一の確定歌手名を判定する（複数歌手が混在する場合は null）
+  const resolvedArtist = resolveUnambiguousArtist(globalArtists, matches, index);
+
   // 未特定候補のフィルタリングと重複排除
   const seenUnmatchedKeys = new Set<string>();
   const unmatched: UnmatchedFragment[] = [];
@@ -1529,15 +1621,23 @@ export function parseAndMatchTracks(
     }
     seenUnmatchedKeys.add(dedupeKey);
 
-    unmatched.push({
+    const fragment: UnmatchedFragment = {
       text: raw.text,
-      youtubeSearchUrl: buildFallbackSearchLinks(raw.text).youtube,
-    });
+      youtubeSearchUrl: buildFallbackSearchLinks(
+        raw.text,
+        resolvedArtist ?? undefined,
+      ).youtube,
+    };
+    if (resolvedArtist) {
+      fragment.inferredArtist = resolvedArtist;
+    }
+    unmatched.push(fragment);
   }
 
   return {
     matches,
     unmatched,
+    resolvedArtist,
     elapsedMs: performance.now() - startMs,
   };
 }

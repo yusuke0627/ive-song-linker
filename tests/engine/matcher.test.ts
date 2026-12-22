@@ -435,5 +435,85 @@ describe('matcher', () => {
         `https://www.youtube.com/results?search_query=${encodeURIComponent(frag.text)}`,
       );
     }
+    expect(result.resolvedArtist).toBeNull();
+  });
+
+  it('test_resolves_single_unambiguous_artist_for_unmatched_fragments', () => {
+    // 1. テキスト内に単一アーティストが明示され、一致曲も同じアーティストの場合
+    const explicitAndMatched = parseAndMatchTracks(
+      'KOTOKOの隠れた名曲\nRe-sublimity\n未知のデモ曲',
+      seedDb,
+    );
+    expect(explicitAndMatched.resolvedArtist).toBe('KOTOKO');
+    const demoFrag = explicitAndMatched.unmatched.find(
+      (u) => u.text === '未知のデモ曲',
+    );
+    expect(demoFrag).toBeDefined();
+    expect(demoFrag?.inferredArtist).toBe('KOTOKO');
+    expect(demoFrag?.youtubeSearchUrl).toBe(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO 未知のデモ曲')}`,
+    );
+
+    // 2. DB 一致曲がなくても、テキスト内に単一の既知アーティストが明示されていれば確定する
+    const explicitOnly = parseAndMatchTracks(
+      'KOTOKOのレア音源まとめ\n・未知のライブ限定曲',
+      seedDb,
+    );
+    expect(explicitOnly.matches).toHaveLength(0);
+    expect(explicitOnly.resolvedArtist).toBe('KOTOKO');
+    expect(explicitOnly.unmatched[0]?.inferredArtist).toBe('KOTOKO');
+    expect(explicitOnly.unmatched[0]?.youtubeSearchUrl).toBe(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO 未知のライブ限定曲')}`,
+    );
+
+    // 3. 同一アーティストの日本語表記とローマ字表記が混在しても単一アーティストとして確定する
+    const sameArtistBilingual = parseAndMatchTracks(
+      '川田まみ / Mami Kawada の名曲\n・未知の未発表曲',
+      seedDb,
+    );
+    expect(sameArtistBilingual.resolvedArtist).toBe('川田まみ');
+
+    // 4. 歌手名の直接記述がなくても、一致した全楽曲の歌手が単独一致すれば確定する
+    const unanimousMatches = parseAndMatchTracks(
+      '・Re-sublimity\n・Shooting Star\n・未知のシークレット曲',
+      seedDb,
+    );
+    expect(unanimousMatches.resolvedArtist).toBe('KOTOKO');
+    expect(unanimousMatches.unmatched[0]?.inferredArtist).toBe('KOTOKO');
+    expect(unanimousMatches.unmatched[0]?.youtubeSearchUrl).toBe(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO 未知のシークレット曲')}`,
+    );
+  });
+
+  it('test_returns_null_resolved_artist_when_multiple_or_unknown_artists', () => {
+    // 1. 複数の異なるアーティストがテキスト内で言及・一致した場合は必ず null（誤付与防止）
+    const multiMention = parseAndMatchTracks(
+      'KOTOKOのRe-sublimityと川田まみの緋色の空と未知の曲',
+      seedDb,
+    );
+    expect(multiMention.resolvedArtist).toBeNull();
+
+    // 2. 複数アーティストの楽曲が一致し、未特定曲も含まれる場合
+    const multiMatchedWithUnmatched = parseAndMatchTracks(
+      '・Re-sublimity\n・緋色の空\n・未知の曲',
+      seedDb,
+    );
+    expect(multiMatchedWithUnmatched.resolvedArtist).toBeNull();
+    expect(multiMatchedWithUnmatched.unmatched).toHaveLength(1);
+    expect(multiMatchedWithUnmatched.unmatched[0]?.inferredArtist).toBeUndefined();
+    expect(multiMatchedWithUnmatched.unmatched[0]?.youtubeSearchUrl).toBe(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('未知の曲')}`,
+    );
+
+    // 3. 言及された歌手と一致曲の歌手が食い違う場合も null
+    const conflicting = parseAndMatchTracks(
+      'KOTOKO特集\n緋色の空\n・未知の曲',
+      seedDb,
+    );
+    expect(conflicting.resolvedArtist).toBeNull();
+
+    // 4. 歌手名も一致曲も存在しない場合・空入力は null
+    expect(parseAndMatchTracks('・未知の曲A\n・未知の曲B', seedDb).resolvedArtist).toBeNull();
+    expect(parseAndMatchTracks('', seedDb).resolvedArtist).toBeNull();
   });
 });
