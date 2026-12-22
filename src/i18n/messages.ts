@@ -66,6 +66,8 @@ export interface Messages {
     openYoutubeMusic: string;
     openSpotify: string;
     searchYoutube: string;
+    searchYoutubeHint: string;
+    searchYoutubeAriaContext: string;
     searchYoutubeMusic: string;
     searchSpotify: string;
     alternativesSummary: (count: number) => string;
@@ -130,7 +132,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     header: {
       languageGroupLabel: '表示言語切替',
       includeArtistToggleLabel: '検索に歌手名を含める',
-      includeArtistToggleHint: '直接リンクがない曲の検索を「歌手名 + 曲名」にします',
+      includeArtistToggleHint: 'YouTube 検索や未確認曲の検索を「歌手名 + 曲名」にします',
       r18ToggleLabel: 'R-18 作品名を表示',
       r18ToggleHint: 'OFF の間は R-18 タイアップ作品名を伏せて表示します',
     },
@@ -219,6 +221,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       openYoutubeMusic: 'YouTube Music',
       openSpotify: 'Spotify',
       searchYoutube: 'YouTube で検索',
+      searchYoutubeHint: '通常版 YouTube で検索（公式 MV・ライブ映像など）',
+      searchYoutubeAriaContext: '通常版 YouTube',
       searchYoutubeMusic: 'YouTube Music で検索',
       searchSpotify: 'Spotify で検索',
       alternativesSummary: (count) => `他の候補・別バージョン (${count}件)`,
@@ -251,7 +255,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       languageGroupLabel: 'Display language',
       includeArtistToggleLabel: 'Include artist in search',
       includeArtistToggleHint:
-        'Search fallback uses "Artist + Title" when artist is known',
+        'Uses "Artist + Title" for YouTube and fallback search links when artist is known',
       r18ToggleLabel: 'Show R-18 titles',
       r18ToggleHint: 'Masks adult (R-18) game tie-up titles while OFF',
     },
@@ -340,7 +344,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       platformUnverifiedBadge: (platform) => `${platform}: Unverified`,
       openYoutubeMusic: 'YouTube Music',
       openSpotify: 'Spotify',
-      searchYoutube: 'Search YouTube',
+      searchYoutube: 'Search on YouTube',
+      searchYoutubeHint: 'Search regular YouTube (official MVs, live videos, etc.)',
+      searchYoutubeAriaContext: 'Regular YouTube',
       searchYoutubeMusic: 'Search YouTube Music',
       searchSpotify: 'Search Spotify',
       alternativesSummary: (count) => `Other candidates / versions (${count})`,

@@ -127,7 +127,8 @@ interface StreamingActionsProps {
 
 /**
  * プラットフォーム別の 3 値配信状態（available / unreleased / unverified）に応じた
- * 直リンクボタン・状態バッジ・安全なフォールバック検索リンクを描画する。
+ * 直リンクボタン・状態バッジ・フォールバック検索リンクに加え、
+ * YouTube Music とは独立した通常版 YouTube 検索リンクを全カードに常設する。
  */
 function StreamingActions({
   track,
@@ -154,6 +155,27 @@ function StreamingActions({
 
   const buttonHeight = compact ? 'min-h-9 px-3 py-1.5 text-xs' : 'min-h-11 px-4 py-2 text-sm';
 
+  // YouTube Music とは明確に区別した通常版 YouTube（歌手名 + 曲名）検索リンク（全カード共通で 1 件のみ描画）
+  const regularYoutubeSearchButton = (
+    <a
+      href={fallback.youtube}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={messages.track.searchYoutubeHint}
+      className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-cyan-400/50 bg-slate-900/90 font-medium text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-950/60`}
+    >
+      <YoutubeVideoIcon />
+      <span>
+        {messages.track.searchYoutube}
+        <span className="sr-only">
+          {' '}
+          ({messages.track.searchYoutubeAriaContext} / {track.title})
+        </span>
+      </span>
+      <ExternalIcon />
+    </a>
+  );
+
   // 両プラットフォームとも未配信確定の場合
   if (bothUnreleased) {
     return (
@@ -177,21 +199,7 @@ function StreamingActions({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={fallback.youtube}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-amber-400/55 bg-slate-900/90 font-semibold text-amber-100 transition hover:border-amber-300 hover:bg-amber-950/60`}
-          >
-            <SearchIcon />
-            <span>
-              {messages.track.searchYoutube}
-              <span className="sr-only"> ({track.title})</span>
-            </span>
-            <ExternalIcon />
-          </a>
-        </div>
+        <div className="flex flex-wrap gap-2">{regularYoutubeSearchButton}</div>
       </div>
     );
   }
@@ -240,6 +248,8 @@ function StreamingActions({
             </span>
             <ExternalIcon />
           </a>
+
+          {regularYoutubeSearchButton}
         </div>
       </div>
     );
@@ -307,21 +317,7 @@ function StreamingActions({
             </span>
             <ExternalIcon />
           </a>
-        ) : ytStatus === 'unreleased' ? (
-          <a
-            href={fallback.youtube}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-amber-400/50 bg-slate-900/90 font-medium text-amber-100 transition hover:border-amber-300 hover:bg-amber-950/50`}
-          >
-            <SearchIcon />
-            <span>
-              {messages.track.searchYoutube}
-              <span className="sr-only"> ({track.title})</span>
-            </span>
-            <ExternalIcon />
-          </a>
-        ) : (
+        ) : ytStatus !== 'unreleased' ? (
           <a
             href={fallback.youtubeMusic}
             target="_blank"
@@ -335,7 +331,7 @@ function StreamingActions({
             </span>
             <ExternalIcon />
           </a>
-        )}
+        ) : null}
 
         {/* Spotify スロット */}
         {spLink ? (
@@ -352,23 +348,7 @@ function StreamingActions({
             </span>
             <ExternalIcon />
           </a>
-        ) : spStatus === 'unreleased' ? (
-          ytLink ? (
-            <a
-              href={fallback.youtube}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex ${buttonHeight} items-center gap-2 rounded-xl border border-amber-400/50 bg-slate-900/90 font-medium text-amber-100 transition hover:border-amber-300 hover:bg-amber-950/50`}
-            >
-              <SearchIcon />
-              <span>
-                {messages.track.searchYoutube}
-                <span className="sr-only"> ({track.title})</span>
-              </span>
-              <ExternalIcon />
-            </a>
-          ) : null
-        ) : (
+        ) : spStatus !== 'unreleased' ? (
           <a
             href={fallback.spotify}
             target="_blank"
@@ -382,7 +362,10 @@ function StreamingActions({
             </span>
             <ExternalIcon />
           </a>
-        )}
+        ) : null}
+
+        {/* 通常版 YouTube 検索スロット（全カードに常設・重複なし） */}
+        {regularYoutubeSearchButton}
       </div>
     </div>
   );
@@ -556,6 +539,27 @@ function SearchIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="m21 21-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"
+      />
+    </svg>
+  );
+}
+
+/** 装飾用の通常版 YouTube 動画アイコン（YouTube Music と視覚的に区別） */
+function YoutubeVideoIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-4 w-4 shrink-0 text-cyan-300"
+    >
+      <rect x="2.5" y="5" width="19" height="14" rx="4" />
+      <path
+        d="M10 9.25 15.25 12 10 14.75V9.25Z"
+        fill="currentColor"
+        stroke="none"
       />
     </svg>
   );

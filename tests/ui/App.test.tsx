@@ -492,4 +492,317 @@ describe('App UI (Task 4)', () => {
       `https://www.youtube.com/results?search_query=${expectedTitleOnlyQuery}`,
     );
   });
+
+  it('test_renders_dedicated_regular_youtube_search_link_on_all_track_cards_and_respects_artist_toggle', async () => {
+    const user = userEvent.setup();
+    render(<App initialDb={seedDb} initialLocale="ja" />);
+
+    const textarea = screen.getByRole('textbox', {
+      name: /曲リスト・Xの投稿を貼り付け/i,
+    });
+    await user.click(textarea);
+    await user.paste(
+      [
+        '・Re-sublimity',
+        '・Shooting Star',
+        '・SEED / 川田まみ',
+        '・さくらんぼキッス',
+        '・覚えてていいよ',
+      ].join('\n'),
+    );
+
+    const getRegularYoutubeLinks = (
+      card: HTMLElement,
+      { excludeAlternatives = false }: { excludeAlternatives?: boolean } = {},
+    ) =>
+      within(card)
+        .getAllByRole('link')
+        .filter((link) => {
+          if (excludeAlternatives && link.closest('details')) {
+            return false;
+          }
+          return (link.getAttribute('href') ?? '').startsWith(
+            'https://www.youtube.com/results?search_query=',
+          );
+        });
+
+    // 1a. 両方 available（Re-sublimity・別バージョンあり）: 本体・別候補それぞれに通常版 YouTube 検索が 1 件ずつ常設されること
+    const resubCard = screen.getByTestId('track-card-ive-kotoko-re-sublimity');
+    expect(
+      within(resubCard).getByRole('link', { name: 'YouTube Music (Re-sublimity)' }),
+    ).toHaveAttribute('href', 'https://music.youtube.com/watch?v=ReSubSeed01');
+    const resubMainRegularYtLinks = getRegularYoutubeLinks(resubCard, {
+      excludeAlternatives: true,
+    });
+    expect(resubMainRegularYtLinks).toHaveLength(1);
+    const resubRegularYt = within(resubCard).getByRole('link', {
+      name: 'YouTube で検索 (通常版 YouTube / Re-sublimity)',
+    });
+    expect(resubRegularYt).toBe(resubMainRegularYtLinks[0]);
+    expect(resubRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO Re-sublimity')}`,
+    );
+    expect(resubRegularYt).toHaveAttribute('target', '_blank');
+    expect(resubRegularYt).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    expect(resubRegularYt).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
+
+    const resubRemixRegularYt = within(resubCard).getByRole('link', {
+      name: 'YouTube で検索 (通常版 YouTube / Re-sublimity -remix-)',
+    });
+    expect(resubRemixRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO Re-sublimity -remix-')}`,
+    );
+
+    // 1b. 両方 available（Shooting Star・単独カード）: YouTube Music 直リンクとは別に通常版 YouTube 検索リンクが 1 件常設されること
+    const shootingCard = screen.getByTestId('track-card-ive-kotoko-shooting-star');
+    expect(
+      within(shootingCard).getByRole('link', {
+        name: 'YouTube Music (Shooting Star)',
+      }),
+    ).toHaveAttribute('href', 'https://music.youtube.com/watch?v=ShootStr003');
+    const shootingRegularYtLinks = getRegularYoutubeLinks(shootingCard);
+    expect(shootingRegularYtLinks).toHaveLength(1);
+    const shootingRegularYt = within(shootingCard).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    expect(shootingRegularYt).toBe(shootingRegularYtLinks[0]);
+    expect(shootingRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO Shooting Star')}`,
+    );
+
+    // 2. 両方 unverified（SEED）: YT Music / Spotify 検索とは別に通常版 YouTube 検索リンクが 1 件出ること
+    const seedCard = screen.getByTestId('track-card-ive-kawada-seed');
+    expect(
+      within(seedCard).getByRole('link', { name: /YouTube Music で検索/i }),
+    ).toHaveAttribute(
+      'href',
+      `https://music.youtube.com/search?q=${encodeURIComponent('川田まみ SEED')}`,
+    );
+    const seedRegularYtLinks = getRegularYoutubeLinks(seedCard);
+    expect(seedRegularYtLinks).toHaveLength(1);
+    const seedRegularYt = within(seedCard).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    expect(seedRegularYt).toBe(seedRegularYtLinks[0]);
+    expect(seedRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('川田まみ SEED')}`,
+    );
+
+    // 3. 両方 unreleased（さくらんぼキッス）: 通常版 YouTube 検索リンクが重複せず 1 件だけ表示されること
+    const sakuranboCard = screen.getByTestId('track-card-ive-kotoko-sakuranbo-kiss');
+    const sakuranboRegularYtLinks = getRegularYoutubeLinks(sakuranboCard);
+    expect(sakuranboRegularYtLinks).toHaveLength(1);
+    const sakuranboRegularYt = within(sakuranboCard).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    expect(sakuranboRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO さくらんぼキッス 〜爆発だも〜ん〜')}`,
+    );
+
+    // 4. 片方のみ配信（覚えてていいよ）: Spotify 直リンク・YT Music 検索に加えて通常版 YouTube 検索が 1 件出ること
+    const oboeteteCard = screen.getByTestId('track-card-ive-kotoko-oboetete-iiyo');
+    const oboeteteRegularYtLinks = getRegularYoutubeLinks(oboeteteCard);
+    expect(oboeteteRegularYtLinks).toHaveLength(1);
+    const oboeteteRegularYt = within(oboeteteCard).getByRole('link', {
+      name: /YouTube で検索/i,
+    });
+    expect(oboeteteRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('KOTOKO 覚えてていいよ')}`,
+    );
+
+    // 5. 「検索に歌手名を含める」を OFF にすると、available / unverified / unreleased / 混在のすべてが曲名のみに切り替わること
+    const includeArtistSwitch = screen.getByRole('switch', {
+      name: /検索に歌手名を含める/i,
+    });
+    await user.click(includeArtistSwitch);
+    expect(includeArtistSwitch).not.toBeChecked();
+
+    expect(resubRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('Re-sublimity')}`,
+    );
+    expect(resubRemixRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('Re-sublimity -remix-')}`,
+    );
+    expect(shootingRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('Shooting Star')}`,
+    );
+    expect(seedRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('SEED')}`,
+    );
+    expect(sakuranboRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('さくらんぼキッス 〜爆発だも〜ん〜')}`,
+    );
+    expect(oboeteteRegularYt).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/results?search_query=${encodeURIComponent('覚えてていいよ')}`,
+    );
+
+    // 6. 英語 UI 切替時に YouTube Music と明確に区別できる「Search on YouTube」ラベルになること
+    await user.click(screen.getByRole('button', { name: 'EN' }));
+    expect(
+      within(resubCard).getByRole('link', {
+        name: 'Search on YouTube (Regular YouTube / Re-sublimity)',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(shootingCard).getByRole('link', { name: /Search on YouTube/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(seedCard).getByRole('link', { name: /Search on YouTube/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(seedCard).getByRole('link', { name: /Search YouTube Music/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(sakuranboCard).getByRole('link', { name: /Search on YouTube/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('test_mixed_unreleased_cards_render_single_regular_youtube_search_link_without_duplicates', async () => {
+    const user = userEvent.setup();
+    const mixedDb: TrackDatabase = {
+      version: 1,
+      generatedAt: '2026-12-23T00:00:00.000Z',
+      tracks: [
+        {
+          id: 'test-ytm-avail-sp-unrel',
+          title: 'Alpha Song',
+          titleNorm: 'alpha song',
+          titleKana: 'あるふぁそんぐ',
+          titleRomaji: 'alpha song',
+          aliases: [],
+          artists: ['KOTOKO'],
+          artistRomaji: ['KOTOKO'],
+          composers: ['高瀬一矢'],
+          arrangers: ['高瀬一矢'],
+          tieUp: null,
+          albums: [],
+          versionType: 'original',
+          parentId: null,
+          availability: {
+            spotify: 'unreleased',
+            youtubeMusic: 'available',
+          },
+          links: {
+            youtubeMusic: {
+              url: 'https://music.youtube.com/watch?v=AlphaYtm001',
+              id: 'AlphaYtm001',
+              verified: true,
+            },
+          },
+        },
+        {
+          id: 'test-sp-avail-ytm-unrel',
+          title: 'Beta Song',
+          titleNorm: 'beta song',
+          titleKana: 'べーたそんぐ',
+          titleRomaji: 'beta song',
+          aliases: [],
+          artists: ['MELL'],
+          artistRomaji: ['MELL'],
+          composers: ['高瀬一矢'],
+          arrangers: ['高瀬一矢'],
+          tieUp: null,
+          albums: [],
+          versionType: 'original',
+          parentId: null,
+          availability: {
+            spotify: 'available',
+            youtubeMusic: 'unreleased',
+          },
+          links: {
+            spotify: {
+              url: 'https://open.spotify.com/track/BetaSpotify00000000001',
+              id: 'BetaSpotify00000000001',
+              verified: true,
+            },
+          },
+        },
+        {
+          id: 'test-ytm-unrel-sp-unver',
+          title: 'Gamma Song',
+          titleNorm: 'gamma song',
+          titleKana: 'がんまそんぐ',
+          titleRomaji: 'gamma song',
+          aliases: [],
+          artists: ['川田まみ'],
+          artistRomaji: ['Mami Kawada'],
+          composers: ['中沢伴行'],
+          arrangers: ['中沢伴行'],
+          tieUp: null,
+          albums: [],
+          versionType: 'original',
+          parentId: null,
+          availability: {
+            spotify: 'unverified',
+            youtubeMusic: 'unreleased',
+          },
+          links: {},
+        },
+        {
+          id: 'test-ytm-unver-sp-unrel',
+          title: 'Delta Song',
+          titleNorm: 'delta song',
+          titleKana: 'でるたそんぐ',
+          titleRomaji: 'delta song',
+          aliases: [],
+          artists: ['島みやえい子'],
+          artistRomaji: ['Eiko Shimamiya'],
+          composers: ['高瀬一矢'],
+          arrangers: ['高瀬一矢'],
+          tieUp: null,
+          albums: [],
+          versionType: 'original',
+          parentId: null,
+          availability: {
+            spotify: 'unreleased',
+            youtubeMusic: 'unverified',
+          },
+          links: {},
+        },
+      ],
+    };
+
+    render(<App initialDb={mixedDb} initialLocale="ja" />);
+
+    const textarea = screen.getByRole('textbox', {
+      name: /曲リスト・Xの投稿を貼り付け/i,
+    });
+    await user.click(textarea);
+    await user.paste('Alpha Song\nBeta Song\nGamma Song\nDelta Song');
+
+    const cases = [
+      { id: 'test-ytm-avail-sp-unrel', query: 'KOTOKO Alpha Song' },
+      { id: 'test-sp-avail-ytm-unrel', query: 'MELL Beta Song' },
+      { id: 'test-ytm-unrel-sp-unver', query: '川田まみ Gamma Song' },
+      { id: 'test-ytm-unver-sp-unrel', query: '島みやえい子 Delta Song' },
+    ];
+
+    for (const testCase of cases) {
+      const card = screen.getByTestId(`track-card-${testCase.id}`);
+      const regularYtLinks = within(card)
+        .getAllByRole('link')
+        .filter((link) =>
+          (link.getAttribute('href') ?? '').startsWith(
+            'https://www.youtube.com/results?search_query=',
+          ),
+        );
+      expect(regularYtLinks).toHaveLength(1);
+      expect(regularYtLinks[0]).toHaveAttribute(
+        'href',
+        `https://www.youtube.com/results?search_query=${encodeURIComponent(testCase.query)}`,
+      );
+    }
+  });
 });
