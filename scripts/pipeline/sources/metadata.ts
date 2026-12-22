@@ -42,9 +42,39 @@ interface VndbResponse<T> {
   results?: T[];
 }
 
+/** VNDB 検索結果が問い合わせたゲームタイトルと妥当に一致するか判定する */
+function isVndbTitleMatch(query: string, vn: VndbVnResult): boolean {
+  const norm = (s: string) =>
+    s
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[〜～~ー−–—―\-!?！？・\s　:：.。,、()（）「」『』\[\]]+/g, '');
+
+  const qNorm = norm(query);
+  if (!qNorm) return false;
+  const qBase = norm(query.replace(/\s*[〜～~\-－–—(（].*$/, ''));
+
+  const candidates = [vn.alttitle, vn.title]
+    .filter((t): t is string => Boolean(t))
+    .map(norm);
+
+  for (const cNorm of candidates) {
+    if (!cNorm) continue;
+    if (cNorm === qNorm) return true;
+    if (qNorm.length >= 3 && (cNorm.includes(qNorm) || qNorm.includes(cNorm))) {
+      return true;
+    }
+    if (qBase.length >= 3 && (cNorm.includes(qBase) || qBase.includes(cNorm))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * VNDB API v2 から PC ゲーム作品のタイアップ情報と R-18 判定を取得する
  * - いずれかのリリースに minage >= 18 が含まれる場合は安全側に倒して isR18: true とする
+ * - タイトルにサブタイトルが付いて未ヒットの場合は主タイトルのみで再検索する
  */
 export async function fetchVndbMetadata(
   gameTitle: string,
@@ -58,28 +88,41 @@ export async function fetchVndbMetadata(
   const cache = options.cache ?? new FileCache();
   const rateLimiter = options.rateLimiter ?? new RateLimiter(600);
 
-  const vnBody = JSON.stringify({
-    filters: ['search', '=', query],
-    fields: 'id, title, alttitle, released',
-    results: 5,
-  });
+  const searchVndb = async (term: string): Promise<VndbVnResult | undefined> => {
+    const vnBody = JSON.stringify({
+      filters: ['search', '=', term],
+      fields: 'id, title, alttitle, released',
+      results: 5,
+    });
 
-  const vnRes = await fetchJsonWithCache<VndbResponse<VndbVnResult>>({
-    namespace: 'vndb',
-    url: `${VNDB_API_BASE}/vn`,
-    init: {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+    const vnRes = await fetchJsonWithCache<VndbResponse<VndbVnResult>>({
+      namespace: 'vndb',
+      url: `${VNDB_API_BASE}/vn`,
+      init: {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: vnBody,
       },
-      body: vnBody,
-    },
-    cache,
-    rateLimiter,
-    fetchFn: options.fetchFn,
-  });
+      cache,
+      rateLimiter,
+      fetchFn: options.fetchFn,
+    });
 
-  const matchedVn = vnRes.results?.[0];
+    return (vnRes.results ?? []).find((vn) => isVndbTitleMatch(term, vn));
+  };
+
+  let matchedVn = await searchVndb(query);
+  if (!matchedVn) {
+    const baseQuery = query
+      .replace(/\s*[〜～~\-－–—(（].*$/, '')
+      .trim();
+    if (baseQuery && baseQuery !== query && baseQuery.length >= 3) {
+      matchedVn = await searchVndb(baseQuery);
+    }
+  }
+
   if (!matchedVn) {
     return null;
   }
@@ -134,6 +177,70 @@ export async function fetchVndbMetadata(
     sourceIds: {
       vndb: matchedVn.id,
     },
+  };
+}
+
+/**
+ * カタログ内の全 PC ゲームタイアップ作品を一意に集約して VNDB API v2 でバッチ照合し、
+ * 各楽曲の isR18 判定と別名エイリアスを安全に補完する
+ */
+export async function enrichCatalogWithVndb(
+  tracks: RawTrackCandidate[],
+  options: MetadataFetchOptions = {},
+): Promise<{
+  tracks: RawTrackCandidate[];
+  queriedGames: number;
+  r18GamesDetected: number;
+}> {
+  const cache = options.cache ?? new FileCache();
+  const rateLimiter = options.rateLimiter ?? new RateLimiter(450);
+
+  // 一意な PC ゲーム作品名を抽出（すでに isR18 確定でも VNDB ID・英語別名補完のため照合）
+  const uniqueGameTitles = new Map<string, string>();
+  for (const track of tracks) {
+    if (track.tieUp?.category === 'pc-game' && track.tieUp.title.trim()) {
+      const key = track.tieUp.title.normalize('NFKC').trim().toLowerCase();
+      if (!uniqueGameTitles.has(key)) {
+        uniqueGameTitles.set(key, track.tieUp.title.trim());
+      }
+    }
+  }
+
+  const vndbByGameKey = new Map<string, MetadataEnrichment | null>();
+  let r18GamesDetected = 0;
+
+  for (const [key, gameTitle] of uniqueGameTitles.entries()) {
+    try {
+      const meta = await fetchVndbMetadata(gameTitle, {
+        cache,
+        rateLimiter,
+        fetchFn: options.fetchFn,
+      });
+      vndbByGameKey.set(key, meta);
+      if (meta?.tieUp?.isR18) {
+        r18GamesDetected += 1;
+      }
+    } catch {
+      vndbByGameKey.set(key, null);
+    }
+  }
+
+  const updated = tracks.map((track) => {
+    if (track.tieUp?.category !== 'pc-game' || !track.tieUp.title.trim()) {
+      return track;
+    }
+    const key = track.tieUp.title.normalize('NFKC').trim().toLowerCase();
+    const meta = vndbByGameKey.get(key);
+    if (!meta) {
+      return track;
+    }
+    return applyMetadataEnrichment(track, meta);
+  });
+
+  return {
+    tracks: updated,
+    queriedGames: uniqueGameTitles.size,
+    r18GamesDetected,
   };
 }
 

@@ -17,8 +17,9 @@ import {
   createLocalYtMusicSearchRunner,
   resolveYtMusicTrack,
 } from './resolvers/ytmusic';
-import { enrichTrackMetadata } from './sources/metadata';
+import { enrichCatalogWithVndb } from './sources/metadata';
 import { collectMusicBrainzTracks } from './sources/musicbrainz';
+import { collectWikipediaCatalog } from './sources/wikipedia';
 import type { RawTrackCandidate } from './types';
 
 export type BuildMode = 'seed-only' | 'live';
@@ -84,10 +85,39 @@ function loadOverrides(overridesPath: string): TrackOverridesFile {
   return JSON.parse(raw) as TrackOverridesFile;
 }
 
+/** シード JSON のテスト用ダミーリンク（*Seed* 等）を live ビルド時に除去する */
+function stripSyntheticSeedLinks(track: RawTrackCandidate): RawTrackCandidate {
+  const isSyntheticId = (id?: string) =>
+    Boolean(id && /(?:Seed\d+|Rmx001|Sd0007|LightMyF002|ShootStr003|Hishoku0004|RedFrac0005)$/i.test(id));
+
+  const spSynthetic = isSyntheticId(track.links?.spotify?.id);
+  const ytSynthetic = isSyntheticId(track.links?.youtubeMusic?.id);
+
+  if (!spSynthetic && !ytSynthetic) {
+    return track;
+  }
+
+  return {
+    ...track,
+    availability: {
+      spotify: spSynthetic ? 'unverified' : track.availability?.spotify ?? 'unverified',
+      youtubeMusic: ytSynthetic
+        ? 'unverified'
+        : track.availability?.youtubeMusic ?? 'unverified',
+    },
+    links: {
+      ...(!spSynthetic && track.links?.spotify ? { spotify: track.links.spotify } : {}),
+      ...(!ytSynthetic && track.links?.youtubeMusic
+        ? { youtubeMusic: track.links.youtubeMusic }
+        : {}),
+    },
+  };
+}
+
 /**
  * 楽曲データベースをビルドして検証し、静的配信用 JSON を書き出す
  * - `--seed-only`（デフォルト）: API キー不要・ネットワーク不要の CI 安全ビルド
- * - `--live`: MusicBrainz / Wikidata / VNDB v2 / 日本語 Wikipedia 収集＋ローカル配信リンク照合
+ * - `--live`: 日本語 Wikipedia (CC-BY-SA) / MusicBrainz / VNDB v2 収集＋ローカル配信リンク照合
  */
 export async function buildDatabase(
   options: BuildDatabaseOptions = {},
@@ -102,39 +132,128 @@ export async function buildDatabase(
 
   const seed = loadSeedTracks(seedPath);
   const overrides = loadOverrides(overridesPath);
-  const rawCandidates: RawTrackCandidate[] = [...seed.tracks];
+  const rawCandidates: RawTrackCandidate[] =
+    mode === 'live'
+      ? seed.tracks.map(stripSyntheticSeedLinks)
+      : [...seed.tracks];
 
   if (mode === 'live') {
     const cache = new FileCache();
+
+    // 1. 日本語 Wikipedia（CC-BY-SA）から I've コンピ＆主要歌姫＋KOTOKO 全曲ディスコグラフィを収集
+    console.log('[live] 1/4 日本語 Wikipedia から I\'ve / KOTOKO カタログを収集中...');
+    const wikiTracks = await collectWikipediaCatalog({ cache });
+    console.log(`[live]   Wikipedia 収集完了: ${wikiTracks.length} 件（重複統合前）`);
+
+    // 2. MusicBrainz API から主要歌姫のレコーディングを補完収集（503 時は安全にスキップ継続）
+    console.log('[live] 2/4 MusicBrainz API から補完レコーディングを収集中...');
     const mbTracks = await collectMusicBrainzTracks({
       cache,
-      maxPerArtist: options.maxPerArtist ?? 50,
+      maxPerArtist: options.maxPerArtist ?? 200,
     });
+    console.log(`[live]   MusicBrainz 収集完了: ${mbTracks.length} 件（重複統合前）`);
 
-    const ytSearchRunner =
-      options.withYtMusic && process.env.CI !== 'true'
-        ? createLocalYtMusicSearchRunner({ cache })
-        : undefined;
+    // 3. 先に重複統合してユニーク楽曲集合を作り、VNDB / 配信リンク照合の無駄な重複リクエストを排除する
+    const preMergedDb = mergeCatalog(
+      [...rawCandidates, ...wikiTracks, ...mbTracks],
+      undefined,
+      { generatedAt: new Date().toISOString() },
+    );
+    const uniqueCandidates: RawTrackCandidate[] = preMergedDb.tracks.map((track) => ({
+      ...track,
+      source: 'wikipedia' as const,
+    }));
+    console.log(`[live]   重複統合後ユニーク楽曲数: ${uniqueCandidates.length} 曲`);
 
-    for (const mbTrack of mbTracks) {
-      const enriched = await enrichTrackMetadata(mbTrack, { cache });
-      const spotifyRes = await resolveSpotifyTrack(enriched, { cache });
+    // 4. PC ゲームタイアップを一意に集約して VNDB API v2 で R-18 判定を一括補完
+    console.log('[live] 3/4 VNDB API v2 で PC ゲーム作品の isR18 判定を照合中...');
+    const vndbResult = await enrichCatalogWithVndb(uniqueCandidates, { cache });
+    console.log(
+      `[live]   VNDB 照合完了: ${vndbResult.queriedGames} 作品照会 / R-18 検出 ${vndbResult.r18GamesDetected} 作品`,
+    );
+
+    // 5. ローカル配信リンク照合（Spotify は環境変数設定時のみ、YouTube Music は非 CI ローカル実行時）
+    const hasSpotifyCreds = Boolean(
+      process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET,
+    );
+    const enableYtMusic =
+      (options.withYtMusic ?? true) && process.env.CI !== 'true';
+    const ytSearchRunner = enableYtMusic
+      ? createLocalYtMusicSearchRunner({ cache })
+      : undefined;
+
+    console.log(
+      `[live] 4/4 配信リンク照合開始 (YouTube Music: ${enableYtMusic ? 'ON' : 'OFF'}, Spotify: ${hasSpotifyCreds ? 'ON' : 'OFF (未設定)'})...`,
+    );
+
+    let ytAvailableCount = 0;
+    let spAvailableCount = 0;
+    const resolvedCandidates: RawTrackCandidate[] = [];
+
+    for (let i = 0; i < vndbResult.tracks.length; i += 1) {
+      const track = vndbResult.tracks[i]!;
+      const spotifyRes = hasSpotifyCreds
+        ? await resolveSpotifyTrack(track, { cache })
+        : {
+            status:
+              track.availability?.spotify === 'available'
+                ? ('available' as const)
+                : ('unverified' as const),
+            link: track.links?.spotify,
+          };
+
       const ytRes = ytSearchRunner
-        ? await resolveYtMusicTrack(enriched, { searchRunner: ytSearchRunner })
-        : { status: 'unverified' as const, link: undefined };
+        ? await resolveYtMusicTrack(track, { searchRunner: ytSearchRunner })
+        : {
+            status:
+              track.availability?.youtubeMusic === 'available'
+                ? ('available' as const)
+                : ('unverified' as const),
+            link: track.links?.youtubeMusic,
+          };
 
-      rawCandidates.push({
-        ...enriched,
+      if (ytRes.status === 'available') ytAvailableCount += 1;
+      if (spotifyRes.status === 'available') spAvailableCount += 1;
+
+      if ((i + 1) % 100 === 0 || i + 1 === vndbResult.tracks.length) {
+        console.log(
+          `[live]   進捗 ${i + 1}/${vndbResult.tracks.length} 曲 (YT Music 確定: ${ytAvailableCount}, Spotify 確定: ${spAvailableCount})`,
+        );
+      }
+
+      // 既存の確定 unreleased 状態（シード由来等）は自動照合の unverified で潰さない
+      const finalSpStatus =
+        spotifyRes.status === 'available'
+          ? 'available'
+          : track.availability?.spotify === 'unreleased'
+            ? 'unreleased'
+            : 'unverified';
+      const finalYtStatus =
+        ytRes.status === 'available'
+          ? 'available'
+          : track.availability?.youtubeMusic === 'unreleased'
+            ? 'unreleased'
+            : 'unverified';
+
+      resolvedCandidates.push({
+        ...track,
         availability: {
-          spotify: spotifyRes.status,
-          youtubeMusic: ytRes.status,
+          spotify: finalSpStatus,
+          youtubeMusic: finalYtStatus,
         },
         links: {
-          ...(spotifyRes.link ? { spotify: spotifyRes.link } : {}),
-          ...(ytRes.link ? { youtubeMusic: ytRes.link } : {}),
+          ...(finalSpStatus === 'available' && spotifyRes.link
+            ? { spotify: spotifyRes.link }
+            : {}),
+          ...(finalYtStatus === 'available' && ytRes.link
+            ? { youtubeMusic: ytRes.link }
+            : {}),
         },
       });
     }
+
+    rawCandidates.length = 0;
+    rawCandidates.push(...resolvedCandidates);
   }
 
   const generatedAt =
@@ -172,6 +291,11 @@ export function parseCliArgs(argv: string[]): BuildDatabaseOptions {
       options.mode = 'seed-only';
     } else if (arg === '--with-ytmusic') {
       options.withYtMusic = true;
+    } else if (arg === '--no-ytmusic') {
+      options.withYtMusic = false;
+    } else if (arg === '--max-per-artist' && argv[i + 1]) {
+      options.maxPerArtist = Number(argv[i + 1]);
+      i += 1;
     } else if (arg === '--out' && argv[i + 1]) {
       options.outputPath = resolve(process.cwd(), argv[i + 1]!);
       i += 1;

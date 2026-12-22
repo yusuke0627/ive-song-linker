@@ -157,8 +157,10 @@ export interface CachedJsonFetchOptions {
   rateLimiter?: RateLimiter;
   /** テスト用 fetch 実装の差し替え */
   fetchFn?: FetchLike;
-  /** 429 / 503 時の最大リトライ回数（デフォルト 2） */
+  /** 429 / 503 時の最大リトライ回数（デフォルト 4） */
   maxRetries?: number;
+  /** 単一リクエストのタイムアウト（ミリ秒、デフォルト 20,000ms） */
+  timeoutMs?: number;
 }
 
 /** キャッシュおよびレート制限付きで JSON API を呼び出す共通ヘルパー */
@@ -170,7 +172,8 @@ export async function fetchJsonWithCache<T>(
   const cacheKey = options.cacheKey ?? `${method}:${options.url}:${bodyStr}`;
   const cache = options.cache;
   const fetchFn: FetchLike = options.fetchFn ?? fetch;
-  const maxRetries = options.maxRetries ?? 2;
+  const maxRetries = options.maxRetries ?? 4;
+  const timeoutMs = options.timeoutMs ?? 20_000;
 
   const executor = async (): Promise<T> => {
     let attempt = 0;
@@ -187,20 +190,41 @@ export async function fetchJsonWithCache<T>(
         headers.set('Accept', 'application/json');
       }
 
-      const response = await fetchFn(options.url, {
-        ...options.init,
-        headers,
-      });
+      let response: Response;
+      try {
+        const signal =
+          options.init?.signal ??
+          (typeof AbortSignal !== 'undefined' &&
+          typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(timeoutMs)
+            : undefined);
+        response = await fetchFn(options.url, {
+          ...options.init,
+          headers,
+          ...(signal ? { signal } : {}),
+        });
+      } catch (error) {
+        if (attempt < maxRetries) {
+          attempt += 1;
+          await sleep(Math.min(10_000, 1200 * 2 ** (attempt - 1)));
+          continue;
+        }
+        throw error;
+      }
 
       if (
-        (response.status === 429 || response.status === 503) &&
+        (response.status === 429 ||
+          response.status === 500 ||
+          response.status === 502 ||
+          response.status === 503 ||
+          response.status === 504) &&
         attempt < maxRetries
       ) {
         const retryAfterSec = Number(response.headers.get('Retry-After'));
         const delayMs =
           Number.isFinite(retryAfterSec) && retryAfterSec > 0
-            ? retryAfterSec * 1000
-            : 1200 * (attempt + 1);
+            ? Math.min(15_000, retryAfterSec * 1000)
+            : Math.min(10_000, 1500 * 2 ** attempt);
         attempt += 1;
         await sleep(delayMs);
         continue;

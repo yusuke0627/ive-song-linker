@@ -1,5 +1,408 @@
 {
   "version": 1,
-  "overrides": {},
+  "overrides": {
+    "ive-kotoko-re-sublimity": {
+      "titleKana": "りさぶりみてぃ",
+      "titleRomaji": "re-sublimity",
+      "aliases": ["リサブリ", "りさぶり", "神無月の巫女 OP", "Kannazuki no Miko OP"]
+    },
+    "ive-kotoko-sakuranbo-kiss": {
+      "titleKana": "さくらんぼきっす ばくはつだもーん",
+      "titleRomaji": "sakuranbo kiss bakuhatsu damon",
+      "aliases": ["さくらんぼキッス", "さくらんぼきっす", "カラフルキッス OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-shooting-star": {
+      "titleKana": "しゅーてぃんぐすたー",
+      "titleRomaji": "shooting star",
+      "aliases": ["シューティングスター", "おねがいティーチャー OP", "おねてぃ OP", "Onegai Teacher OP"]
+    },
+    "ive-kawada-hishoku-no-sora": {
+      "titleKana": "ひしょくのそら",
+      "titleRomaji": "hishoku no sora",
+      "aliases": ["Hishoku no Sora", "灼眼のシャナ OP", "シャナ OP", "Shakugan no Shana OP"]
+    },
+    "ive-mami-kawada-joint": {
+      "titleKana": "じょいんと",
+      "titleRomaji": "joint",
+      "aliases": ["ジョイント", "灼眼のシャナII OP", "シャナ2期 OP", "Shakugan no Shana II OP"]
+    },
+    "ive-mell-red-fraction": {
+      "titleKana": "れっどふらくしょん",
+      "titleRomaji": "red fraction",
+      "aliases": ["レッドフラクション", "BLACK LAGOON OP", "ブラックラグーン OP", "ブラクラ OP"]
+    },
+    "ive-kotoko-agony": {
+      "titleKana": "あごにー",
+      "titleRomaji": "agony",
+      "aliases": ["Agony", "アゴニー", "神無月の巫女 ED", "Kannazuki no Miko ED"]
+    },
+    "ive-kotoko-wing-my-way": {
+      "titleKana": "うぃんぐまいうぇい",
+      "titleRomaji": "wing my way",
+      "aliases": ["Wing my way", "ウィングマイウェイ", "ファーランドシンフォニー OP"],
+      "tieUp": {
+        "title": "ファーランドシンフォニー",
+        "category": "pc-game",
+        "role": "OP",
+        "isR18": false
+      },
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-face-of-fact": {
+      "titleKana": "ふぇいすおぶふぁくと",
+      "titleRomaji": "face of fact",
+      "aliases": ["フェイスオブファクト", "BALDR FORCE OP", "バルドフォース OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-oboetete-iiyo": {
+      "titleKana": "おぼえてていいよ",
+      "titleRomaji": "oboetete iiyo",
+      "aliases": ["おぼえてていいよ", "Oboetete Iiyo"]
+    },
+    "ive-kotoko-being": {
+      "titleKana": "びーいんぐ",
+      "titleRomaji": "being",
+      "aliases": ["ビーイング", "灼眼のシャナ OP2", "シャナ後期 OP"]
+    },
+    "ive-eiko-shimamiya-2b7e7137": {
+      "titleKana": "ひぐらしのなくころに",
+      "titleRomaji": "higurashi no naku koro ni",
+      "aliases": ["ひぐらしのなく頃に OP", "ひぐらし OP", "Higurashi no Naku Koro ni"]
+    },
+    "ive-eiko-shimamiya-05dcf02d": {
+      "titleKana": "ならくのはな",
+      "titleRomaji": "naraku no hana",
+      "aliases": ["Naraku no Hana", "ひぐらしのなく頃に解 OP", "ひぐらし解 OP"]
+    },
+    "kotoko-light-my-fire": {
+      "titleKana": "らいとまいふぁいやー",
+      "titleRomaji": "light my fire",
+      "aliases": ["ライトマイファイヤー", "灼眼のシャナIII OP", "シャナ3期 OP"]
+    },
+    "ive-kotoko-unfinished-3cb9379e": {
+      "titleKana": "あんふぃにっしゅど",
+      "titleRomaji": "unfinished",
+      "aliases": ["unfinished", "→unfinished→", "アンフィニッシュド", "アクセル・ワールド ED", "アクセルワールド ED"]
+    },
+    "ive-kotoko-5a4d032c": {
+      "titleKana": "はやてのごとく",
+      "titleRomaji": "hayate no gotoku",
+      "aliases": ["ハヤテのごとく", "Hayate no Gotoku", "ハヤテ OP"]
+    },
+    "ive-kotoko-1480d753": {
+      "titleKana": "しちてんはっきしじょうしゅぎ",
+      "titleRomaji": "shichiten hakki shijou shugi",
+      "aliases": ["七転八起", "七転八起☆至上主義", "Shichiten Hakki Shijou Shugi", "ハヤテのごとく! OP2"]
+    },
+    "ive-kotoko-princess-bride": {
+      "titleKana": "ぷりんせすぶらいど",
+      "titleRomaji": "princess bride",
+      "aliases": ["Princess Bride", "プリンセスブライド", "プリンセスブライド OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-short-circuit": {
+      "titleKana": "しょーとさーきっと",
+      "titleRomaji": "short circuit",
+      "aliases": ["ショートサーキット"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-second-flight": {
+      "titleKana": "せかんどふらいと",
+      "titleRomaji": "second flight",
+      "aliases": ["セカンドフライト", "おねがいツインズ OP", "おねツイ OP", "Onegai Twins OP"]
+    },
+    "ive-mami-kawada-psi-missing": {
+      "titleKana": "さいみっしんぐ",
+      "titleRomaji": "psi-missing",
+      "aliases": ["サイミッシング", "とある魔術の禁書目録 OP", "禁書目録 OP", "禁書 OP"]
+    },
+    "ive-mami-kawada-masterpiece": {
+      "titleKana": "ますたーぴーす",
+      "titleRomaji": "masterpiece",
+      "aliases": ["マスターピース", "とある魔術の禁書目録 OP2", "禁書 OP2"]
+    },
+    "ive-mami-kawada-no-buts": {
+      "titleKana": "のーばっつ",
+      "titleRomaji": "no buts",
+      "aliases": ["No buts", "ノーバッツ", "とある魔術の禁書目録II OP", "禁書2期 OP"]
+    },
+    "ive-mami-kawada-see-visions": {
+      "titleKana": "しーびじょんず",
+      "titleRomaji": "see visions",
+      "aliases": ["シービジョンズ", "とある魔術の禁書目録II OP2", "禁書2期 OP2"]
+    },
+    "ive-mami-kawada-borderland": {
+      "titleKana": "ぼーだーらんど",
+      "titleRomaji": "borderland",
+      "aliases": ["ボーダーランド", "ヨルムンガンド OP", "Jormungand OP"]
+    },
+    "ive-kotoko-blaze": {
+      "titleKana": "ぶれいず",
+      "titleRomaji": "blaze",
+      "aliases": ["ブレイズ", "灼眼のシャナII OP2", "シャナ2期後期 OP"]
+    },
+    "ive-kotoko-suppuration-core": {
+      "titleKana": "さぴゅれーしょん こあ",
+      "titleRomaji": "suppuration core",
+      "aliases": ["Suppuration", "サピュレーション", "神無月の巫女 挿入歌"]
+    },
+    "ive-kotoko-leaf-ticket": {
+      "titleKana": "りーふちけっと",
+      "titleRomaji": "leaf ticket",
+      "aliases": ["リーフチケット", "パルフェ OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-kiss-f20c82a5": {
+      "titleKana": "きゅるるんきすでじゃんぼ",
+      "titleRomaji": "kyururun kiss de jumbo",
+      "aliases": ["きゅるるんKiss", "きゅるるんキス", "カラフルハート OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-namida-no-chikai": {
+      "titleKana": "なみだのちかい",
+      "titleRomaji": "namida no chikai",
+      "aliases": ["Namida no Chikai", "とらいあんぐるハート3 OP", "とらハ3 OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-close-to-me": {
+      "titleKana": "くろーずとぅみー",
+      "titleRomaji": "close to me",
+      "aliases": ["Close to me", "クローズトゥミー"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-chu-1b3b15f6": {
+      "titleKana": "れんあいちゅ",
+      "titleRomaji": "renai chu",
+      "aliases": ["恋愛CHU", "恋愛チュッ"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-change-my-style-1c1de005": {
+      "titleKana": "ちぇんじまいすたいる あなたごのみのわたしに",
+      "titleRomaji": "change my style",
+      "aliases": ["Change my Style", "チェンジマイスタイル"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kaori-utatsuki-shining-stars-bless-a96901ac": {
+      "titleKana": "しゃいにんぐすたーずぶれす",
+      "titleRomaji": "shining stars bless",
+      "aliases": ["Shining stars bless", "シャイニングスターズブレス", "ななついろドロップス OP"]
+    },
+    "ive-momo-velocity-of-sound": {
+      "titleKana": "うぇろしてぃおぶさうんど",
+      "titleRomaji": "velocity of sound",
+      "aliases": ["ヴェロシティオブサウンド"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-lia-disintegration": {
+      "titleKana": "でぃすいんてぐれーしょん",
+      "titleRomaji": "disintegration",
+      "aliases": ["ディスインテグレーション"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-ayana-3a48bda2": {
+      "titleKana": "かぜのたどりつくばしょ",
+      "titleRomaji": "kaze no tadoritsuku basho",
+      "aliases": ["Kaze no Tadoritsuku Basho", "Kanon ED"]
+    },
+    "ive-shiho-belvedia": {
+      "titleKana": "べるべでぃあ",
+      "titleRomaji": "belvedia",
+      "aliases": ["ベルベディア"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-rena-isolation": {
+      "titleKana": "あいそれーしょん",
+      "titleRomaji": "isolation",
+      "aliases": ["アイソレーション", "つよきす ED"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-larval-stage-planning-jump-94ed9e27": {
+      "titleKana": "きみぷらすなぞぷらすわたしでじゃんぷ",
+      "titleRomaji": "kimi + nazo + watashi de jump",
+      "aliases": ["君+謎+私でJUMP", "バカテス2期 OP", "バカとテストと召喚獣にっ! OP"]
+    },
+    "ive-iku-9a7d0ab8": {
+      "titleKana": "おとのないよぞらに",
+      "titleRomaji": "oto no nai yozora ni",
+      "aliases": ["Oto no Nai Yozora ni"]
+    },
+    "ive-kotoko-internet-yamero": {
+      "titleKana": "いんたーねっとやめろ",
+      "titleRomaji": "internet yamero",
+      "aliases": ["インターネットやめろ", "ニディガ"]
+    },
+    "ive-kotoko-jihad": {
+      "titleKana": "じはーど",
+      "titleRomaji": "jihad",
+      "aliases": ["ジハード", "BALDR SKY OP", "バルドスカイ OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-mighty-heart-00a9a156": {
+      "titleKana": "まいてぃはーと",
+      "titleRomaji": "mighty heart",
+      "aliases": ["Mighty Heart", "マイティハート", "つよきす OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-99fe3809": {
+      "titleKana": "せいしゅんろけっと",
+      "titleRomaji": "seishun rocket",
+      "aliases": ["青春ロケット", "↑青春ロケット↑"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-princess-brave": {
+      "titleKana": "ぷりんせすぶれいぶ",
+      "titleRomaji": "princess brave",
+      "aliases": ["Princess Brave", "プリンセスブレイブ"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-a5e0358d": {
+      "titleKana": "おなじそらのしたで",
+      "titleRomaji": "onaji sora no shita de",
+      "aliases": ["家族計画 OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-i-pray-to-stop-my-cry": {
+      "titleKana": "あいぷれいとぅすとっぷまいくらい",
+      "titleRomaji": "i pray to stop my cry",
+      "aliases": ["I pray to stop my cry"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-kotoko-imaginary-affair": {
+      "titleKana": "いまじなりーあふぇあ",
+      "titleRomaji": "imaginary affair",
+      "aliases": ["イマジナリーアフェア", "こなたよりかなたまで OP"],
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-eiko-shimamiya-verge": {
+      "titleKana": "ゔぁーじ",
+      "titleRomaji": "verge",
+      "aliases": ["ヴァージ", "絶望2000"],
+      "tieUp": {
+        "title": "絶望2000",
+        "category": "pc-game",
+        "role": "主題歌",
+        "isR18": true
+      },
+      "availability": {
+        "spotify": "unreleased",
+        "youtubeMusic": "unreleased"
+      }
+    },
+    "ive-mami-kawada-undelete": {
+      "titleKana": "あんでりーと",
+      "titleRomaji": "undelete",
+      "aliases": ["アンデリート", "BALDR FORCE OVA ED"]
+    },
+    "ive-mami-kawada-radiance": {
+      "titleKana": "らでぃあんす",
+      "titleRomaji": "radiance",
+      "aliases": ["ラディアンス", "スターシップ・オペレーターズ OP"]
+    },
+    "ive-mami-kawada-get-my-way": {
+      "titleKana": "げっとまいうぇい",
+      "titleRomaji": "get my way",
+      "aliases": ["Get my way", "ハヤテのごとく! ED2"]
+    },
+    "ive-mell-virgin-s-high": {
+      "titleKana": "ばーじんずはい",
+      "titleRomaji": "virgin's high",
+      "aliases": ["Virgin's high", "スカイガールズ OP"]
+    },
+    "ive-eiko-shimamiya-wheel-of-fortune-24625540": {
+      "titleKana": "ほいーるおぶふぉーちゅん うんめいのわ",
+      "titleRomaji": "wheel of fortune",
+      "aliases": ["WHEEL OF FORTUNE", "運命の輪"]
+    },
+    "ive-eiko-shimamiya-super-scription-of-data": {
+      "titleKana": "すーぱーすくりぷしょんおぶでーた",
+      "titleRomaji": "super scription of data",
+      "aliases": ["ひぐらしのなく頃に礼 OP", "ひぐらし礼 OP"]
+    },
+    "ive-kawada-seed": {
+      "titleKana": "しーど",
+      "titleRomaji": "seed",
+      "aliases": ["シード"]
+    },
+    "ive-kotoko-hane": {
+      "titleKana": "はね",
+      "titleRomaji": "hane",
+      "aliases": ["hane"]
+    },
+    "ive-kaori-utatsuki-face-of-fact": {
+      "versionType": "cover",
+      "parentId": "ive-kotoko-face-of-fact"
+    },
+    "ive-eiko-shimamiya-close-to-me": {
+      "versionType": "cover",
+      "parentId": "ive-kotoko-close-to-me"
+    }
+  },
   "manualTracks": []
 }
