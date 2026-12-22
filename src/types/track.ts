@@ -18,7 +18,7 @@ export interface TieUpInfo {
   category: TieUpCategory;
   /** 起用区分（例: OP, ED, 挿入歌, 主題歌） */
   role?: string;
-  /** R-18 作品フラグ（true の場合は初期表示で作品名を伏せる） */
+  /** R-18 作品フラグ（true の場合は全体 R-18 トグル OFF 時に作品名を伏せる） */
   isR18: boolean;
 }
 

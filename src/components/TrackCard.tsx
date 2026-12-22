@@ -11,7 +11,7 @@ export interface TrackCardProps {
   locale: Locale;
   /** 表示言語に対応するメッセージ定義 */
   messages: Messages;
-  /** ヘッダーの全体 R-18 表示トグル状態 */
+  /** ヘッダーの全体 R-18 表示トグル状態（既定値: true） */
   showAllR18: boolean;
   /** フォールバック検索クエリに歌手名を含めるか（既定値: true） */
   includeArtistInSearch?: boolean;
@@ -55,11 +55,21 @@ interface TieUpBadgeProps {
 
 /**
  * タイアップ作品バッジ。
- * Review Focus #4: `tieUp.isR18 === true` の場合、明示的なタップまたは全体トグルが ON にされるまで
- * 作品タイトル文字列を DOM に一切描画しない（伏せボタンのみ表示する）。
+ * ヘッダーの全体 R-18 表示トグルはデフォルト ON のため初期表示では作品名を表示し、
+ * 全体トグルが OFF の間は `tieUp.isR18 === true` の作品タイトル文字列を
+ * 個別タップで展開されるまで DOM に一切描画しない（伏せボタンのみ表示する）。
  */
 function TieUpBadge({ tieUp, messages, showAllR18 }: TieUpBadgeProps) {
   const [localRevealed, setLocalRevealed] = useState(false);
+  const [prevShowAllR18, setPrevShowAllR18] = useState(showAllR18);
+
+  // 全体トグルが切り替わったら個別展開状態をリセットし、OFF 時に全カードが確実に伏せられるようにする
+  if (prevShowAllR18 !== showAllR18) {
+    setPrevShowAllR18(showAllR18);
+    if (localRevealed) {
+      setLocalRevealed(false);
+    }
+  }
 
   if (!tieUp) {
     return null;
@@ -503,7 +513,7 @@ export function TrackCard({
           )}
         </div>
 
-        {/* タイアップ作品表示（R-18 は初期状態で完全マスク） */}
+        {/* タイアップ作品表示（デフォルト表示・全体 R-18 トグル OFF 時は完全マスク） */}
         {track.tieUp && (
           <div className="pt-1">
             <TieUpBadge
