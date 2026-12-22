@@ -1,0 +1,17 @@
+# 依存パッケージ・ビルド成果物
+node_modules/
+dist/
+coverage/
+
+# オフラインデータ収集キャッシュ（ローカル限定）
+data/.cache/
+
+# 環境変数（Spotify API 認証情報などローカル実行専用）
+.env
+.env.local
+.env.*.local
+
+# OS・エディタ生成ファイル
+.DS_Store
+*.log
+npm-debug.log*
