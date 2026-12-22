@@ -27,7 +27,7 @@ const STREAMING_LIVE_PATTERN =
   /(?:[\s([（\-~〜/])live(?:\s*(?:ver\.?|version|at|in|from|recording|\d{4})?)?(?:$|[\s)\]）\-~〜/])|(?:ライブ音源|ライヴ音源)/i;
 
 const VARIANT_VERSION_PATTERN =
-  /(?:remix|rmx|acoustic|unplugged|cover|カバー|リミックス|アコースティック)/i;
+  /(?:remix|rmx|acoustic|unplugged|cover|redecorate|album\s*mix|eurobeat|trance|club\s*mix|extended|short\s*ver|resolution\s*ver|\d{4}\s*mix|カバー|リミックス|アコースティック|リデコレイト|りでこれいと)/i;
 
 /** 比較用に文字列を正規化する（NFKC・小文字化・記号統一・カナ統一） */
 export function normalizeForMatching(input: string): string {
@@ -147,6 +147,21 @@ function extractCandidateArtists(candidate: StreamingCandidate): string[] {
     if (profile) {
       names.add(profile.canonical);
       names.add(profile.romaji);
+    }
+
+    // コラボ表記（"KOTOKO & 詩月カオリ"、"KOTOKO、詩月カオリ" 等）を個別アーティストへも展開
+    const splitParts = trimmed.split(/\s*(?:[・、,&]|(?:\s+(?:to|and|feat\.?|with)\s+))\s*/i);
+    if (splitParts.length > 1) {
+      for (const part of splitParts) {
+        const cleanPart = part.trim();
+        if (!cleanPart) continue;
+        names.add(cleanPart);
+        const subProfile = findIveVocalistProfile(cleanPart);
+        if (subProfile) {
+          names.add(subProfile.canonical);
+          names.add(subProfile.romaji);
+        }
+      }
     }
   }
 

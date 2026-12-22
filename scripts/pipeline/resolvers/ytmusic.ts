@@ -1,10 +1,18 @@
 import { FileCache, RateLimiter } from '../cache';
 import type {
+  FetchLike,
   RawTrackCandidate,
   StreamingCandidate,
   StreamingResolutionResult,
 } from '../types';
 import { scoreStreamingCandidate } from './spotify';
+
+/** YouTube Music InnerTube 検索エンドポイント（オフライン・ローカル実行限定） */
+export const YTMUSIC_INNERTUBE_SEARCH_URL =
+  'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
+
+/** YouTube Music の公式「曲（Songs）」タブ絞り込みパラメータ */
+export const YTMUSIC_SONGS_FILTER_PARAMS = 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D';
 
 /** YouTube Music のチャンネル信頼度分類 */
 export type YtMusicChannelTier = 'topic' | 'official' | 'song' | 'untrusted';
@@ -83,17 +91,172 @@ export interface ResolveYtMusicOptions {
   rateLimiter?: RateLimiter;
 }
 
+interface YtMusicRun {
+  text?: string;
+  navigationEndpoint?: {
+    browseEndpoint?: {
+      browseEndpointContextSupportedConfigs?: {
+        browseEndpointContextMusicConfig?: {
+          pageType?: string;
+        };
+      };
+    };
+  };
+}
+
+interface YtMusicResponsiveListItem {
+  playlistItemData?: { videoId?: string };
+  overlay?: {
+    musicItemThumbnailOverlayRenderer?: {
+      content?: {
+        musicPlayButtonRenderer?: {
+          playNavigationEndpoint?: {
+            watchEndpoint?: { videoId?: string };
+          };
+        };
+      };
+    };
+  };
+  flexColumns?: Array<{
+    musicResponsiveListItemFlexColumnRenderer?: {
+      text?: { runs?: YtMusicRun[] };
+    };
+  }>;
+}
+
+/** MM:SS 形式の再生時間文字列をミリ秒へ変換する */
+function parseDurationMs(text: string): number | undefined {
+  const m = text.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return undefined;
+  return (Number(m[1]) * 60 + Number(m[2])) * 1000;
+}
+
+/** YouTube Music InnerTube 検索レスポンスから公式ソング候補一覧を抽出する */
+export function parseYtMusicInnerTubeResponse(
+  payload: unknown,
+): StreamingCandidate[] {
+  const items: YtMusicResponsiveListItem[] = [];
+
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child);
+      return;
+    }
+    const record = node as Record<string, unknown>;
+    if (
+      record.musicResponsiveListItemRenderer &&
+      typeof record.musicResponsiveListItemRenderer === 'object'
+    ) {
+      items.push(
+        record.musicResponsiveListItemRenderer as YtMusicResponsiveListItem,
+      );
+      return;
+    }
+    for (const val of Object.values(record)) {
+      walk(val);
+    }
+  };
+
+  walk(payload);
+
+  const candidates: StreamingCandidate[] = [];
+  const seenIds = new Set<string>();
+
+  for (const item of items) {
+    const videoId =
+      item.playlistItemData?.videoId ??
+      item.overlay?.musicItemThumbnailOverlayRenderer?.content
+        ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint
+        ?.videoId;
+    if (!videoId || seenIds.has(videoId)) continue;
+
+    const titleRuns =
+      item.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text
+        ?.runs ?? [];
+    const title = titleRuns
+      .map((r) => r.text ?? '')
+      .join('')
+      .trim();
+    if (!title) continue;
+
+    const metaRuns =
+      item.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer?.text
+        ?.runs ?? [];
+
+    const artists: string[] = [];
+    let album: string | undefined;
+    let durationMs: number | undefined;
+
+    // 1. pageType が明示されているランからアーティスト・アルバムを抽出
+    for (const run of metaRuns) {
+      const text = (run.text ?? '').trim();
+      if (!text || text === '•' || text === '&' || text === ',' || text === '、') {
+        continue;
+      }
+      const pageType =
+        run.navigationEndpoint?.browseEndpoint
+          ?.browseEndpointContextSupportedConfigs
+          ?.browseEndpointContextMusicConfig?.pageType;
+
+      if (pageType === 'MUSIC_PAGE_TYPE_ARTIST') {
+        if (!artists.includes(text)) artists.push(text);
+      } else if (pageType === 'MUSIC_PAGE_TYPE_ALBUM' && !album) {
+        album = text;
+      } else {
+        const parsedDur = parseDurationMs(text);
+        if (parsedDur !== undefined) {
+          durationMs = parsedDur;
+        }
+      }
+    }
+
+    // 2. pageType が省略されている場合は ' • ' 区切りの先頭セグメントからアーティスト名を補完
+    if (artists.length === 0 && metaRuns.length > 0) {
+      const joined = metaRuns.map((r) => r.text ?? '').join('');
+      const segments = joined
+        .split('•')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && !/^(?:曲|song|video|動画)$/i.test(s));
+      if (segments[0] && parseDurationMs(segments[0]) === undefined) {
+        artists.push(segments[0]);
+      }
+      if (!album && segments[1] && parseDurationMs(segments[1]) === undefined) {
+        album = segments[1];
+      }
+    }
+
+    if (artists.length === 0) continue;
+
+    seenIds.add(videoId);
+    candidates.push({
+      platform: 'youtubeMusic',
+      id: videoId,
+      url: `https://music.youtube.com/watch?v=${videoId}`,
+      title,
+      artists,
+      ...(album ? { album } : {}),
+      ...(durationMs !== undefined ? { durationMs } : {}),
+      resultType: 'song',
+    });
+  }
+
+  return candidates;
+}
+
 /**
  * ローカルバッチ専用の YouTube Music 検索ランナーを生成する
  * - CI 環境や本番アプリでは絶対に実行しない
- * - ローカル環境に optional な `ytmusic-api` が導入されている場合のみ動的に利用する
+ * - API キー不要の YouTube Music InnerTube（Songs 絞り込み）をキャッシュ＆レート制限付きで呼び出す
  */
 export function createLocalYtMusicSearchRunner(options: {
   cache?: FileCache;
   rateLimiter?: RateLimiter;
+  fetchFn?: FetchLike;
 } = {}): YtMusicSearchRunner {
   const cache = options.cache ?? new FileCache();
-  const rateLimiter = options.rateLimiter ?? new RateLimiter(1200);
+  const rateLimiter = options.rateLimiter ?? new RateLimiter(350);
+  const fetchFn: FetchLike = options.fetchFn ?? fetch;
 
   return async (query: string): Promise<StreamingCandidate[]> => {
     // CI 環境では非公式 YouTube Music クライアントを実行しない
@@ -101,59 +264,48 @@ export function createLocalYtMusicSearchRunner(options: {
       return [];
     }
 
-    return cache.getOrFetch('ytmusic', `search:${query}`, async () => {
+    return cache.getOrFetch('ytmusic', `innertube-songs:${query}`, async () => {
       await rateLimiter.wait();
       try {
-        // optional 依存としてローカルに導入されている場合のみ動的ロード
-        const moduleName = 'ytmusic-api';
-        const mod = (await import(/* @vite-ignore */ moduleName)) as {
-          default?: new () => {
-            initialize: () => Promise<unknown>;
-            searchSongs: (q: string) => Promise<
-              Array<{
-                videoId?: string;
-                name?: string;
-                artist?: { name?: string };
-                artists?: Array<{ name?: string }>;
-                album?: { name?: string };
-                duration?: number;
-              }>
-            >;
-          };
-        };
-        if (!mod.default) {
+        const signal =
+          typeof AbortSignal !== 'undefined' &&
+          typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(15_000)
+            : undefined;
+
+        const response = await fetchFn(YTMUSIC_INNERTUBE_SEARCH_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            Origin: 'https://music.youtube.com',
+            Referer: 'https://music.youtube.com/',
+            'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
+          },
+          body: JSON.stringify({
+            context: {
+              client: {
+                clientName: 'WEB_REMIX',
+                clientVersion: '1.20240501.01.00',
+                hl: 'ja',
+                gl: 'JP',
+              },
+            },
+            query,
+            params: YTMUSIC_SONGS_FILTER_PARAMS,
+          }),
+          ...(signal ? { signal } : {}),
+        });
+
+        if (!response.ok) {
           return [];
         }
 
-        const client = new mod.default();
-        await client.initialize();
-        const songs = await client.searchSongs(query);
-
-        return songs
-          .filter((song): song is typeof song & { videoId: string; name: string } =>
-            Boolean(song.videoId && song.name),
-          )
-          .map((song) => {
-            const artistNames = [
-              ...(song.artists?.map((a) => a.name).filter((n): n is string => Boolean(n)) ?? []),
-              ...(song.artist?.name ? [song.artist.name] : []),
-            ];
-            return {
-              platform: 'youtubeMusic' as const,
-              id: song.videoId,
-              url: `https://music.youtube.com/watch?v=${song.videoId}`,
-              title: song.name,
-              artists: Array.from(new Set(artistNames)),
-              album: song.album?.name,
-              durationMs:
-                typeof song.duration === 'number'
-                  ? song.duration * 1000
-                  : undefined,
-              resultType: 'song' as const,
-            };
-          });
+        const payload = await response.json();
+        return parseYtMusicInnerTubeResponse(payload);
       } catch {
-        // ytmusic-api 未インストールまたは一時失敗時は安全に空配列を返す
+        // ネットワーク一時失敗時は安全に空配列を返し、誤リンクを出さない
         return [];
       }
     });

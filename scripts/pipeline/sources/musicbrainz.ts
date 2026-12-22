@@ -23,6 +23,10 @@ export interface IveVocalistProfile {
   aliases: string[];
   /** KOTOKO のように I've 卒業後／非 I've 制作曲も含めるか */
   includeNonIveEra: boolean;
+  /** MusicBrainz の正確な Artist MBID（未設定時は同名他アーティスト混入を避けるため自動検索対象外） */
+  mbid?: string;
+  /** MusicBrainz のアーティスト単位ブラウズ対象に含めるか（非 I've 曲が多いゲスト歌手は false） */
+  browseMusicBrainz?: boolean;
 }
 
 /** I've Sound 関連ボーカリスト・ユニット一覧 */
@@ -30,74 +34,107 @@ export const IVE_VOCALIST_REGISTRY: readonly IveVocalistProfile[] = [
   {
     canonical: 'KOTOKO',
     romaji: 'KOTOKO',
-    aliases: ['kotoko', 'コトコ', 'outer', 'kotoko to 詩月カオリ', 'kotoko & 佐藤裕美'],
+    aliases: [
+      'kotoko',
+      'コトコ',
+      'outer',
+      'kotoko to 詩月カオリ',
+      'kotoko to aki',
+      'kotoko & 佐藤裕美',
+      'kotoko & 佐藤ひろ美',
+      'kotoko&佐藤裕美',
+    ],
     includeNonIveEra: true,
+    mbid: 'b71abaa0-dd97-4e85-943d-3ffa2d3278a5',
+    browseMusicBrainz: true,
   },
   {
     canonical: '川田まみ',
     romaji: 'Mami Kawada',
     aliases: ['川田まみ', 'mami kawada', 'kawada mami'],
     includeNonIveEra: false,
+    mbid: 'eb440023-8eb3-4c92-836d-91e4772bae41',
+    browseMusicBrainz: true,
   },
   {
     canonical: 'MELL',
     romaji: 'MELL',
     aliases: ['mell', 'メル'],
     includeNonIveEra: false,
+    mbid: 'bf13da05-202d-4c66-8b86-a54361bdb2ec',
+    browseMusicBrainz: true,
   },
   {
     canonical: '島みやえい子',
     romaji: 'Eiko Shimamiya',
     aliases: [
       '島みやえい子',
+      '島宮えい子',
       '島宮栄子',
       'eiko shimamiya',
       'shimamiya eiko',
       'peko',
     ],
     includeNonIveEra: false,
+    mbid: '246b42a0-6cb3-4f6e-af6d-31b72b6fd42c',
+    browseMusicBrainz: true,
   },
   {
     canonical: '詩月カオリ',
     romaji: 'Kaori Utatsuki',
     aliases: ['詩月カオリ', 'kaori utatsuki', 'utatsuki kaori'],
     includeNonIveEra: false,
+    mbid: 'e1727a95-5080-45ad-951c-e37adf396a1e',
+    browseMusicBrainz: true,
   },
   {
     canonical: 'MOMO',
     romaji: 'MOMO',
-    aliases: ['momo'],
+    aliases: ['momo', 'モモイヒトミ'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: 'Lia',
     romaji: 'Lia',
     aliases: ['lia'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: '彩菜',
     romaji: 'Ayana',
     aliases: ['彩菜', 'ayana'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: 'SHIHO',
     romaji: 'SHIHO',
     aliases: ['shiho'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
+  },
+  {
+    canonical: 'AKI',
+    romaji: 'AKI',
+    aliases: ['aki'],
+    includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: '外山麻衣',
     romaji: 'Mai Toyama',
-    aliases: ['外山麻衣', 'mai toyama', 'toyama mai'],
+    aliases: ['外山麻衣', 'mai toyama', 'toyama mai', 'mary'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: '怜奈',
     romaji: 'Rena',
     aliases: ['怜奈', 'rena'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: 'Larval Stage Planning',
@@ -112,42 +149,67 @@ export const IVE_VOCALIST_REGISTRY: readonly IveVocalistProfile[] = [
       'nami maisaki',
     ],
     includeNonIveEra: false,
+    mbid: 'bcf1f078-595f-4dc2-a0ca-5c594db84307',
+    browseMusicBrainz: true,
   },
   {
     canonical: 'RINA',
     romaji: 'RINA',
-    aliases: ['rina'],
+    aliases: ['rina', '柚子乃 and rina', '柚子乃&rina'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: 'IKU',
     romaji: 'IKU',
     aliases: ['iku'],
     includeNonIveEra: false,
+    mbid: '9efa5d0f-38a5-4751-9e42-831a153cfbe9',
+    browseMusicBrainz: false,
   },
   {
     canonical: '柚子乃',
     romaji: 'YUZUNO',
     aliases: ['柚子乃', 'yuzuno'],
     includeNonIveEra: false,
+    mbid: '2c736f0d-03b2-40f7-95ad-ecab523ca576',
+    browseMusicBrainz: true,
+  },
+  {
+    canonical: '佐藤アスカ',
+    romaji: 'Asuka Sato',
+    aliases: ['佐藤アスカ', 'asuka sato', 'sato asuka'],
+    includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: 'C.G mix',
     romaji: 'C.G mix',
     aliases: ['c.g mix', 'cg mix', 'c.g. mix'],
     includeNonIveEra: false,
+    mbid: '8e3f5427-9651-4633-bc90-b09abd9c843c',
+    // C.G mix は MusicBrainz 上にアニメ・ゲームの劇伴 BGM が大量登録されているため Wikipedia 歌唱作品から収集する
+    browseMusicBrainz: false,
   },
   {
     canonical: 'Healing Leaf',
     romaji: 'Healing Leaf',
     aliases: ['healing leaf'],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
   {
     canonical: 'Love Planet Five',
     romaji: 'Love Planet Five',
-    aliases: ['love planet five', "i've special unit", "i've", "i've sound"],
+    aliases: [
+      'love planet five',
+      "i've special unit",
+      "2015 i've special unit",
+      "i've",
+      "i've sound",
+    ],
     includeNonIveEra: false,
+    browseMusicBrainz: false,
   },
 ];
 
@@ -172,6 +234,17 @@ export const KNOWN_EXTERNAL_VOCALISTS: readonly string[] = [
   'konomi suzuki',
   '佐咲紗花',
   'sayaka sasaki',
+  'やなぎなぎ',
+  'nagi yanagi',
+  '奥井雅美',
+  'masami okui',
+  '茅原実里',
+  'minori chihara',
+  '北沢綾香',
+  'ayaka kitazawa',
+  '佐藤ひろ美',
+  '佐藤裕美',
+  'hiromi sato',
 ];
 
 /** アーティスト名の比較用正規化 */
@@ -189,10 +262,13 @@ const EXTERNAL_VOCALIST_SET = new Set(
 
 /** インストゥルメンタル／カラオケ／BGM 除外パターン */
 const INSTRUMENTAL_PATTERNS: readonly RegExp[] = [
-  /(?:^|[\s([（\-~〜/])(?:instrumental|inst\.?|off[\s-]?vocal|karaoke|vocal[\s-]?less|vocalless|less[\s-]?vocal|without[\s-]?vocal|minus[\s-]?one|backing[\s-]?track)(?:$|[\s)\]）\-~〜/.])/i,
+  /(?:^|[\s([（\-~〜/])(?:instrumental|inst\.?|off[\s-]?vocal|karaoke|vocal[\s-]?less|vocalless|less[\s-]?vocal|without[\s-]?vocal|minus[\s-]?one|vocal\s*-\s*1|backing[\s-]?track|piano\s*solo)(?:$|[\s)\]）\-~〜/.])/i,
   /(?:インストゥルメンタル|インスト|オフボーカル|オリジナル[・\s]?カラオケ|カラオケ|ボーカルレス|ボーカルなし)/i,
   /(?:^|[\s([（\-~〜])bgm(?:$|[\s)\]）\-~〜\d])/i,
   /(?:^|[\s([（\-~〜])(?:music[\s-]?box|オルゴール|8bit|chiptune)(?:$|[\s)\]）\-~〜])/i,
+  /^\s*(?:overture|interlude|prologue|epilogue|intro|outro|opening\s*se|ending\s*se|se\s*\d*)\s*$/i,
+  /(?:music\s*video|ミュージックビデオ|プロモーションビデオ|メイキング|インタビュー|オーディオコメンタリー|トーク|ラジオドラマ|ボイスドラマ|cm\s*spot|tv\s*spot|予告)/i,
+  /(?:^|[\s([（\-~〜/])(?:pv|mv|making)(?:$|[\s)\]）\-~〜/])/i,
 ];
 
 /** ライブ音源除外パターン（曲名途中の "ALIVE" 等は誤除外しないよう境界を厳密化） */
@@ -202,11 +278,19 @@ const LIVE_PATTERNS: readonly RegExp[] = [
   /(?:ライブ音源|ライヴ音源|ライブ\s*ver|ライヴ\s*ver|at\s*武道館|武道館ライブ)/i,
 ];
 
-/** ゲームサイズ・TVサイズ単体除外パターン */
+/** ゲームサイズ・TVサイズ・ショートカット単体除外パターン */
 const GAME_SIZE_PATTERNS: readonly RegExp[] = [
   /(?:game[\s-]?size|gamesize|game[\s-]?ver\.?|game[\s-]?version|game[\s-]?edit)/i,
   /(?:tv[\s-]?size|tvsize|tv[\s-]?ver\.?|tv[\s-]?edit|anime[\s-]?size)/i,
-  /(?:ゲームサイズ|ゲーム\s*ver|tvサイズ|テレビサイズ|short[\s-]?size)/i,
+  /(?:opening[\s-]?version|ending[\s-]?version|short[\s-]?ver\.?|short[\s-]?version|short[\s-]?size|short[\s-]?edit)/i,
+  /(?:ゲームサイズ|ゲーム\s*ver|tvサイズ|テレビサイズ|劇場版サイズ|[（(]\s*ショート\s*[）)]|[（(](?:新)?(?:オープニング|エンディング)テーマ[）)])/i,
+];
+
+/**
+ * 収録対象外として明示除外する非 I've 制作曲（例: Lia「鳥の詩」は Key/VisualArt's 制作で高瀬一矢は編曲参加のみ）
+ */
+const EXPLICIT_EXCLUDED_TRACKS: ReadonlyArray<{ titleNorm: string; artistKey: string }> = [
+  { titleNorm: '鳥の詩', artistKey: 'lia' },
 ];
 
 /** 非 I've カバー除外パターン */
@@ -323,6 +407,22 @@ export function shouldIncludeRawTrack(raw: RawTrackCandidate): boolean {
     (name) => name.trim().length > 0,
   );
 
+  // 4.5 明示的な非 I've 除外曲（例: Lia「鳥の詩」）を除外
+  const normalizedBaseTitle = title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s*[-~〜(（\[].*$/, '')
+    .trim();
+  if (
+    EXPLICIT_EXCLUDED_TRACKS.some(
+      (ex) =>
+        normalizedBaseTitle === ex.titleNorm &&
+        allArtistNames.some((a) => normalizeArtistKey(a) === ex.artistKey),
+    )
+  ) {
+    return false;
+  }
+
   // 5. KOTOKO 歌唱曲は I've 卒業後（isIveProduced === false）も含めすべて収録対象
   if (allArtistNames.some(isKotokoArtist)) {
     return true;
@@ -356,6 +456,7 @@ export interface MusicBrainzRecording {
   title: string;
   disambiguation?: string;
   length?: number | null;
+  video?: boolean | null;
   'artist-credit'?: Array<{
     name?: string;
     artist?: {
@@ -377,6 +478,8 @@ export interface MusicBrainzRecording {
 interface MusicBrainzRecordingSearchResponse {
   count?: number;
   offset?: number;
+  'recording-count'?: number;
+  'recording-offset'?: number;
   recordings?: MusicBrainzRecording[];
 }
 
@@ -468,8 +571,10 @@ export async function collectMusicBrainzTracks(
   const cache = options.cache ?? new FileCache();
   const rateLimiter =
     options.rateLimiter ?? new RateLimiter(MUSICBRAINZ_MIN_INTERVAL_MS);
-  const vocalists = options.vocalists ?? IVE_VOCALIST_REGISTRY;
-  const maxPerArtist = options.maxPerArtist ?? 100;
+  const vocalists =
+    options.vocalists ??
+    IVE_VOCALIST_REGISTRY.filter((v) => v.browseMusicBrainz === true && Boolean(v.mbid));
+  const maxPerArtist = options.maxPerArtist ?? 200;
   const pageSize = Math.min(100, maxPerArtist);
 
   const collected: RawTrackCandidate[] = [];
@@ -477,21 +582,32 @@ export async function collectMusicBrainzTracks(
   for (const vocalist of vocalists) {
     let offset = 0;
     while (offset < maxPerArtist) {
-      const query = encodeURIComponent(`artist:"${vocalist.canonical}"`);
-      const url = `${MUSICBRAINZ_API_BASE}/recording?query=${query}&fmt=json&limit=${pageSize}&offset=${offset}`;
+      // MBID が確定している場合は arid:<mbid> 検索でリリース情報付き・同名他アーティスト除外で取得する
+      const url = vocalist.mbid
+        ? `${MUSICBRAINZ_API_BASE}/recording?query=${encodeURIComponent(`arid:${vocalist.mbid}`)}&fmt=json&limit=${pageSize}&offset=${offset}`
+        : `${MUSICBRAINZ_API_BASE}/recording?query=${encodeURIComponent(`artist:"${vocalist.canonical}"`)}&fmt=json&limit=${pageSize}&offset=${offset}`;
 
-      const payload = await fetchJsonWithCache<MusicBrainzRecordingSearchResponse>({
-        namespace: 'musicbrainz',
-        url,
-        init: {
-          headers: {
-            'User-Agent': PIPELINE_USER_AGENT,
+      let payload: MusicBrainzRecordingSearchResponse;
+      try {
+        payload = await fetchJsonWithCache<MusicBrainzRecordingSearchResponse>({
+          namespace: 'musicbrainz',
+          url,
+          init: {
+            headers: {
+              'User-Agent': PIPELINE_USER_AGENT,
+            },
           },
-        },
-        cache,
-        rateLimiter,
-        fetchFn: options.fetchFn,
-      });
+          cache,
+          rateLimiter,
+          fetchFn: options.fetchFn,
+        });
+      } catch (error) {
+        console.warn(
+          `[MusicBrainz] ${vocalist.canonical} (offset=${offset}) の取得をスキップしました:`,
+          error instanceof Error ? error.message : String(error),
+        );
+        break;
+      }
 
       const recordings = payload.recordings ?? [];
       if (recordings.length === 0) {
@@ -499,6 +615,9 @@ export async function collectMusicBrainzTracks(
       }
 
       for (const recording of recordings) {
+        if (recording.video === true) {
+          continue;
+        }
         const candidate = mapMusicBrainzRecording(recording, vocalist.canonical);
         if (shouldIncludeRawTrack(candidate)) {
           collected.push(candidate);
@@ -506,9 +625,10 @@ export async function collectMusicBrainzTracks(
       }
 
       offset += recordings.length;
+      const totalCount = payload['recording-count'] ?? payload.count;
       if (
         recordings.length < pageSize ||
-        (typeof payload.count === 'number' && offset >= payload.count)
+        (typeof totalCount === 'number' && offset >= totalCount)
       ) {
         break;
       }

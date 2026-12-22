@@ -18,7 +18,7 @@ import type {
 import { findIveVocalistProfile } from './sources/musicbrainz';
 import type { RawTrackCandidate, StreamingPlatform } from './types';
 
-/** 検索・重複判定用の曲名正規化（NFKC・小文字化・波ダッシュ／ハイフン統一） */
+/** 検索・重複判定用の曲名正規化（NFKC・小文字化・波ダッシュ／ハイフン／アポストロフィ統一） */
 export function normalizeTrackTitle(title: string): string {
   return title
     .normalize('NFKC')
@@ -26,6 +26,8 @@ export function normalizeTrackTitle(title: string): string {
     .toLowerCase()
     .replace(/[〜～]/g, '~')
     .replace(/[−–—―]/g, '-')
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
     .replace(/\s+/g, ' ');
 }
 
@@ -40,12 +42,11 @@ export function detectVersionType(
 
   const normalized = title.normalize('NFKC');
   if (
-    /(?:^|[\s([（\-~〜/])(?:remix|re-mix|rmx|eurobeat|trance|club[\s-]?mix|album[\s-]?mix|extended|リミックス)(?:$|[\s)\]）\-~〜/])/i.test(
+    /(?:^|[\s([（\-~〜/])(?:cover|covers|カバー|front\s*line\s*covers)(?:$|[\s)\]）\-~〜/])/i.test(
       normalized,
-    ) ||
-    /(?:[-~〜(（\[][^-)）\]~〜]*\bmix\b[^-)）\]~〜]*[-~〜)）\]])/i.test(normalized)
+    )
   ) {
-    return 'remix';
+    return 'cover';
   }
   if (
     /(?:^|[\s([（\-~〜/])(?:acoustic|unplugged|アコースティック)(?:$|[\s)\]）\-~〜/.])/i.test(
@@ -54,34 +55,40 @@ export function detectVersionType(
   ) {
     return 'acoustic';
   }
+  // "Short Circuit" 等の通常曲名を誤判定しないよう、括弧／ハイフン囲いまたは short ver 形式に限定する
   if (
-    /(?:^|[\s([（\-~〜/])(?:short(?:\s*ver\.?)?|ショート)(?:$|[\s)\]）\-~〜/.])/i.test(
+    /(?:short\s*(?:ver\.?|version|edit|mix|cut)|[([（\-~〜]\s*short\s*[)\]）\-~〜]|ショート\s*(?:ver\.?|バージョン))/i.test(
       normalized,
     )
   ) {
     return 'short';
   }
   if (
-    /(?:^|[\s([（\-~〜/])(?:cover|カバー)(?:$|[\s)\]）\-~〜/])/i.test(normalized)
+    /(?:^|[\s([（\-~〜/])(?:remix|re-mix|rmx|eurobeat|trance|club[\s-]?mix|album[\s-]?mix|extended|redecorate|mixed[\s-]?up|arrange|\d{4}\s*mix|リミックス|りでこれいと|リデコレイト)(?:$|[\s)\]）\-~〜/])/i.test(
+      normalized,
+    ) ||
+    /(?:[-~〜(（\[][^-)）\]~〜]*(?:\bmix\b|\bver\.?\b|\bversion\b|\bedit\b|\barrange\b|ばーじょん|バージョン)[^-)）\]~〜]*[-~〜)）\]])/i.test(
+      normalized,
+    )
   ) {
-    return 'cover';
+    return 'remix';
   }
   return 'original';
 }
 
-/** バージョン表記（-remix-, (Acoustic Ver.) 等）を除いた原曲ベースタイトルを抽出する */
+/** バージョン表記（-remix-, (Acoustic Ver.), -The Front Line Covers- 等）を除いた原曲ベースタイトルを抽出する */
 export function extractBaseTitle(title: string): string {
   const cleaned = title
     .normalize('NFKC')
-    // 先に括弧囲いのバージョン表記（例: "(Acoustic Ver.)", "(short ver.)"）を除去する
+    // 先に括弧囲いのバージョン表記（例: "(Acoustic Ver.)", "(short ver.)", "(2015 ver.)"）を除去する
     .replace(
-      /\s*[([（]\s*[^)\]）]*(?:remix|re-mix|rmx|mix|acoustic|unplugged|short|cover|ver\.?|version|arrange|リミックス|アコースティック|ショート|カバー)[^)\]）]*[)\]）]\s*$/i,
+      /\s*[([（]\s*[^)\]）]*(?:remix|re-mix|rmx|mix|acoustic|unplugged|short|cover|covers|ver\.?|version|edit|arrange|redecorate|mixed\s*up|リミックス|アコースティック|ショート|カバー)[^)\]）]*[)\]）]\s*$/i,
       '',
     )
-    // 次に空白区切りのハイフン／波ダッシュ表記（例: " -remix-", " 〜...mix〜"）を除去する
+    // 次に空白区切りのハイフン／波ダッシュ表記（例: " -remix-", " 〜...mix〜", " -The Front Line Covers-"）を除去する
     // 曲名内のハイフン（例: "Re-sublimity"）を誤除去しないよう直前の空白を必須にする
     .replace(
-      /\s+[-~〜]\s*[^-~〜]*(?:remix|re-mix|rmx|mix|acoustic|unplugged|short|cover|ver\.?|version|arrange|リミックス|アコースティック|ショート|カバー)[^-~〜]*[-~〜]?\s*$/i,
+      /\s+[-~〜]\s*[^-~〜]*(?:remix|re-mix|rmx|mix|acoustic|unplugged|short|cover|covers|ver\.?|version|edit|arrange|redecorate|mixed\s*up|リミックス|アコースティック|ショート|カバー|りでこれいと|リデコレイト|ばーじょん|バージョン)[^-~〜]*[-~〜]?\s*$/i,
       '',
     )
     .trim();
@@ -455,7 +462,12 @@ export function mergeCatalog(
     const primaryArtist = (record.artists[0] ?? '')
       .normalize('NFKC')
       .toLowerCase();
-    return `${primaryArtist}::${record.titleNorm}`;
+    // 波ダッシュ・ハイフンの差や前後空白のゆれを吸収する（例: "〜comment...〜" vs "–comment...–"）
+    const canonicalTitleKey = record.titleNorm
+      .replace(/\s*[~-]\s*/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return `${primaryArtist}::${canonicalTitleKey}`;
   };
 
   // 1. 自動収集・シード候補の正規化と重複統合
