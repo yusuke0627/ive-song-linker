@@ -39,7 +39,7 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
   const [locale, setLocale] = useState<Locale>(
     () => initialLocale ?? detectInitialLocale(),
   );
-  const [showAllR18, setShowAllR18] = useState(false);
+  const [showAllR18, setShowAllR18] = useState(true);
   const [includeArtistInSearch, setIncludeArtistInSearch] = useState(true);
   const [rawInput, setRawInput] = useState('');
   const [db, setDb] = useState<TrackDatabase | null>(() => initialDb ?? null);
@@ -182,7 +182,7 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
               </span>
             </label>
 
-            {/* 全体 R-18 作品名表示スイッチ */}
+            {/* 全体 R-18 作品名表示スイッチ（既定値: ON・OFF 時に伏せ表示） */}
             <label
               htmlFor={r18SwitchId}
               title={messages.header.r18ToggleHint}

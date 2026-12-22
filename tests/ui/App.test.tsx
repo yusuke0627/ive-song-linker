@@ -121,9 +121,15 @@ describe('App UI (Task 4)', () => {
     );
   });
 
-  it('test_masks_r18_tieup_by_default_and_reveals_on_tap_or_global_toggle', async () => {
+  it('test_shows_r18_tieup_by_default_and_masks_when_global_toggle_is_off', async () => {
     const user = userEvent.setup();
     render(<App initialDb={seedDb} initialLocale="ja" />);
+
+    // 初期表示でヘッダーの全体 R-18 表示トグルが ON（checked）であること
+    const globalR18Switch = screen.getByRole('switch', {
+      name: /R-18 作品名を表示/i,
+    });
+    expect(globalR18Switch).toBeChecked();
 
     const textarea = screen.getByRole('textbox', {
       name: /曲リスト・Xの投稿を貼り付け/i,
@@ -131,37 +137,71 @@ describe('App UI (Task 4)', () => {
     await user.click(textarea);
     await user.paste('さくらんぼキッス\n涙の誓い');
 
-    // Review Focus #4: 初期表示では R-18 タイアップ作品名が一切プレーンテキストとして露出しないこと
+    // 初期表示では R-18 タイアップ作品名がそのまま表示され、伏せボタンは表示されないこと
     const sakuranboTitle = 'カラフルキッス 〜12コの胸キュン!〜';
     const namidaTitle = 'とらいあんぐるハート3 〜Sweet Songs Forever〜';
+    const sakuranboCard = screen.getByTestId('track-card-ive-kotoko-sakuranbo-kiss');
+    const namidaCard = screen.getByTestId('track-card-ive-kotoko-namida-no-chikai');
+
+    expect(within(sakuranboCard).getByText(sakuranboTitle)).toBeInTheDocument();
+    expect(within(sakuranboCard).getByText('R-18')).toBeInTheDocument();
+    expect(within(namidaCard).getByText(namidaTitle)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /R-18 PCゲーム（タップで表示）/i }),
+    ).not.toBeInTheDocument();
+
+    // ヘッダーの全体 R-18 トグルを OFF にすると、全 R-18 作品名が DOM から伏せられタップボタンが出ること
+    await user.click(globalR18Switch);
+    expect(globalR18Switch).not.toBeChecked();
     expect(screen.queryByText(sakuranboTitle)).not.toBeInTheDocument();
     expect(screen.queryByText(namidaTitle)).not.toBeInTheDocument();
     expect(document.body.innerHTML).not.toContain('カラフルキッス');
     expect(document.body.innerHTML).not.toContain('とらいあんぐるハート3');
 
-    // カード単位のタップで該当カードのみ R-18 作品名が表示されること
-    const sakuranboCard = screen.getByTestId('track-card-ive-kotoko-sakuranbo-kiss');
     const revealButton = within(sakuranboCard).getByRole('button', {
       name: /R-18 PCゲーム（タップで表示）/i,
     });
-    await user.click(revealButton);
+    expect(revealButton).toBeInTheDocument();
+    expect(
+      within(namidaCard).getByRole('button', {
+        name: /R-18 PCゲーム（タップで表示）/i,
+      }),
+    ).toBeInTheDocument();
 
+    // 全体トグル OFF の状態でカード単位のタップにより該当カードのみ R-18 作品名が表示されること
+    await user.click(revealButton);
     expect(within(sakuranboCard).getByText(sakuranboTitle)).toBeInTheDocument();
     // もう片方のカードはまだ伏せられたままであること
     expect(screen.queryByText(namidaTitle)).not.toBeInTheDocument();
 
-    // ヘッダーの全体 R-18 トグルを ON にするとすべての R-18 作品名が表示されること
-    const globalR18Switch = screen.getByRole('switch', {
-      name: /R-18 作品名を表示/i,
+    // 個別カードの「伏せる」ボタンで再び伏せ表示に戻ること
+    const hideButton = within(sakuranboCard).getByRole('button', {
+      name: '伏せる',
     });
-    expect(globalR18Switch).not.toBeChecked();
-    await user.click(globalR18Switch);
+    await user.click(hideButton);
+    expect(within(sakuranboCard).queryByText(sakuranboTitle)).not.toBeInTheDocument();
+    expect(
+      within(sakuranboCard).getByRole('button', {
+        name: /R-18 PCゲーム（タップで表示）/i,
+      }),
+    ).toBeInTheDocument();
 
+    // 個別展開後に全体トグルを ON→OFF と切り替えても、すべての R-18 作品名が伏せられること
+    await user.click(
+      within(sakuranboCard).getByRole('button', {
+        name: /R-18 PCゲーム（タップで表示）/i,
+      }),
+    );
+    expect(within(sakuranboCard).getByText(sakuranboTitle)).toBeInTheDocument();
+
+    await user.click(globalR18Switch);
     expect(globalR18Switch).toBeChecked();
+    expect(screen.getByText(sakuranboTitle)).toBeInTheDocument();
     expect(screen.getByText(namidaTitle)).toBeInTheDocument();
 
-    // 全体トグルを OFF に戻すと、個別未展開カードは再び伏せ表示に戻ること
     await user.click(globalR18Switch);
+    expect(globalR18Switch).not.toBeChecked();
+    expect(screen.queryByText(sakuranboTitle)).not.toBeInTheDocument();
     expect(screen.queryByText(namidaTitle)).not.toBeInTheDocument();
   });
 
@@ -233,6 +273,16 @@ describe('App UI (Task 4)', () => {
 
     const sakuranboCard = screen.getByTestId('track-card-ive-kotoko-sakuranbo-kiss');
     expect(within(sakuranboCard).getByText('Not on streaming')).toBeInTheDocument();
+    // 初期状態（R-18 表示 ON）では英語のカテゴリバッジと作品名が表示されること
+    expect(within(sakuranboCard).getByText('PC Game')).toBeInTheDocument();
+    expect(
+      within(sakuranboCard).getByText('カラフルキッス 〜12コの胸キュン!〜'),
+    ).toBeInTheDocument();
+
+    // 全体 R-18 トグルを OFF にすると英語の伏せボタンが表示されること
+    const enR18Switch = screen.getByRole('switch', { name: /Show R-18 titles/i });
+    expect(enR18Switch).toBeChecked();
+    await user.click(enR18Switch);
     expect(
       within(sakuranboCard).getByRole('button', {
         name: /R-18 PC Game \(Tap to reveal\)/i,
