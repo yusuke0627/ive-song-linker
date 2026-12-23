@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PasteInput } from './components/PasteInput';
 import { TrackCard } from './components/TrackCard';
 import { UnmatchedSection } from './components/UnmatchedSection';
@@ -10,6 +10,19 @@ import {
 } from './i18n/messages';
 import type { TrackDatabase } from './types/track';
 import { useReadTracks } from './utils/readTracks';
+import { hasShareHash, readShareHash } from './utils/shareLink';
+
+/** 共有リンクを開いたときの読み込み失敗種別 */
+type ShareLoadError = 'invalid' | 'unsupported';
+
+/** URL から共有フラグメント（`#s=…`）だけを履歴を増やさずに取り除く */
+function removeShareHashFromUrl(): void {
+  if (typeof window === 'undefined' || !hasShareHash(window.location.hash)) {
+    return;
+  }
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', `${pathname}${search}`);
+}
 
 export interface AppProps {
   /** テストや事前注入用の楽曲データベース（未指定時は ./data/tracks.json を取得する） */
@@ -46,6 +59,11 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
   const [isLoadingDb, setIsLoadingDb] = useState(() => !initialDb);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [shareLoadError, setShareLoadError] = useState<ShareLoadError | null>(
+    null,
+  );
+  // 共有リンク展開の世代番号（古い展開結果で新しい入力を上書きしないために使う）
+  const shareLoadTokenRef = useRef(0);
   const { isRead, markRead, toggleRead, clearAllRead, readCount } =
     useReadTracks();
 
@@ -110,6 +128,57 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
 
   const handleRetryLoad = useCallback(() => {
     setReloadTick((prev) => prev + 1);
+  }, []);
+
+  // 共有リンク（#s=…）から入力を復元する。DB 読み込みとは独立して並行に展開する
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    let active = true;
+
+    async function loadFromShareHash() {
+      const hash = window.location.hash;
+      if (!hasShareHash(hash)) {
+        return;
+      }
+      const token = ++shareLoadTokenRef.current;
+      const result = await readShareHash(hash);
+      // 展開中に利用者が入力した、または別の共有リンクへ切り替わった場合は古い結果を捨てる
+      if (!active || token !== shareLoadTokenRef.current) {
+        return;
+      }
+      if (result.kind === 'ok') {
+        setRawInput(result.text);
+        setShareLoadError(null);
+      } else if (result.kind === 'invalid') {
+        setRawInput('');
+        setShareLoadError('invalid');
+        removeShareHashFromUrl();
+      } else if (result.kind === 'unsupported') {
+        // 別のブラウザで開き直せるようフラグメントは残す
+        setRawInput('');
+        setShareLoadError('unsupported');
+      }
+    }
+
+    void loadFromShareHash();
+    const handleHashChange = () => {
+      void loadFromShareHash();
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      active = false;
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
+
+  // 利用者による入力変更（手入力・貼り付け・クリア・サンプル）では URL の共有フラグメントを外し、URL と中身のずれを防ぐ
+  const handleInputChange = useCallback((nextValue: string) => {
+    shareLoadTokenRef.current += 1;
+    setRawInput(nextValue);
+    setShareLoadError(null);
+    removeShareHashFromUrl();
   }, []);
 
   // 入力テキストの変化に応じてブラウザ内で即座に仕分けを実行する
@@ -241,10 +310,22 @@ export function App({ initialDb, initialLocale }: AppProps = {}) {
           {messages.appSubtitle}
         </p>
 
+        {/* 共有リンク読み込み失敗の警告 */}
+        {shareLoadError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-amber-400/55 bg-amber-950/50 p-4 text-sm leading-relaxed text-amber-100"
+          >
+            {shareLoadError === 'invalid'
+              ? messages.share.loadInvalid
+              : messages.share.loadUnsupported}
+          </div>
+        )}
+
         {/* 入力セクション */}
         <PasteInput
           value={rawInput}
-          onChange={setRawInput}
+          onChange={handleInputChange}
           locale={locale}
           messages={messages}
         />

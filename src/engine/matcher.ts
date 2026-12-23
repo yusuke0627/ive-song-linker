@@ -66,8 +66,8 @@ export interface ParseResult {
   elapsedMs: number;
 }
 
-/** 巨大入力に対する安全上限文字数 */
-const MAX_INPUT_CHARS = 50_000;
+/** 巨大入力に対する安全上限文字数（共有リンクの対象文字数上限としても共用する） */
+export const MAX_INPUT_CHARS = 50_000;
 
 /** ファジー検索にかける未特定候補の上限数 */
 const MAX_FUZZY_PROBES = 80;

@@ -27,6 +27,19 @@ export interface Messages {
     clipboardEmpty: string;
     clipboardPasted: string;
   };
+  share: {
+    copyLink: string;
+    nativeShare: string;
+    privacyNote: string;
+    copied: string;
+    exceedsXLimit: string;
+    copyFailed: string;
+    shareFailed: string;
+    manualCopyLabel: string;
+    createUnsupported: string;
+    loadInvalid: string;
+    loadUnsupported: string;
+  };
   status: {
     loadingDb: string;
     loadErrorTitle: string;
@@ -158,6 +171,24 @@ export const MESSAGES: Record<Locale, Messages> = {
       clipboardEmpty: 'クリップボードにテキストが見つかりませんでした。',
       clipboardPasted: 'クリップボードから貼り付けました。',
     },
+    share: {
+      copyLink: '共有リンクをコピー',
+      nativeShare: '共有',
+      privacyNote: 'リンクには入力したテキストがそのまま含まれます。',
+      copied: '共有リンクをコピーしました。',
+      exceedsXLimit:
+        'リンクが 4,096 文字を超えているため、X ではリンクとして認識されません。',
+      copyFailed:
+        '自動でコピーできませんでした。下のリンクを長押し（または選択）してコピーしてください。',
+      shareFailed:
+        '共有できませんでした。下のリンクを長押し（または選択）してコピーしてください。',
+      manualCopyLabel: '共有リンク（手動コピー用）',
+      createUnsupported: 'このブラウザでは共有リンクを作れません。',
+      loadInvalid:
+        '共有リンクを読み込めませんでした。リンクが途中で切れていないかご確認ください。',
+      loadUnsupported:
+        'このブラウザでは共有リンクを開けません。最新のブラウザで開き直してください。',
+    },
     status: {
       loadingDb: '楽曲データベースを読み込み中…',
       loadErrorTitle: '楽曲データベースの読み込みに失敗しました',
@@ -287,6 +318,24 @@ export const MESSAGES: Record<Locale, Messages> = {
         'Clipboard access was blocked. Long-press the input box below (or press Ctrl+V / ⌘V) to paste directly.',
       clipboardEmpty: 'Your clipboard appears to be empty.',
       clipboardPasted: 'Pasted from clipboard.',
+    },
+    share: {
+      copyLink: 'Copy share link',
+      nativeShare: 'Share',
+      privacyNote: 'The link contains your pasted text as-is.',
+      copied: 'Share link copied.',
+      exceedsXLimit:
+        "This link is longer than 4,096 characters, so X won't recognize it as a link.",
+      copyFailed:
+        "Couldn't copy automatically. Long-press (or select) the link below to copy it.",
+      shareFailed:
+        "Couldn't open the share menu. Long-press (or select) the link below to copy it.",
+      manualCopyLabel: 'Share link (copy manually)',
+      createUnsupported: "This browser can't create share links.",
+      loadInvalid:
+        "Couldn't load the shared link. Please check that the link wasn't cut off.",
+      loadUnsupported:
+        "This browser can't open share links. Please reopen it in an up-to-date browser.",
     },
     status: {
       loadingDb: 'Loading track database…',
